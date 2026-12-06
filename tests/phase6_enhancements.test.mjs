@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Editor } from "../js/editor.js";
 import { buildWriteRows, buildSettingsRows, buildPracticeRows, PAGE_1_ALPHA_ROWS } from "../js/layout.js";
 import { DEFAULT_SETTINGS, APP_THEMES, sanitizeSettings } from "../js/storage.js";
+import { predictKlmSentence, predictSmartWriteKlmSentence } from "../js/evaluation.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const words = JSON.parse(fs.readFileSync(path.join(root, "data", "words_bn.json"), "utf-8"));
+const bigram = JSON.parse(fs.readFileSync(path.join(root, "data", "bigram_bn.json"), "utf-8"));
 
 function run(name, fn) {
   try {
@@ -98,11 +107,76 @@ run("Write supports alphabetical layout and Practice includes single-switch Rese
   const cmds = sRows.flat().map((c) => c.cmd);
   assert.ok(cmds.includes("cycle_app_theme"));
   assert.ok(cmds.includes("toggle_write_layout"));
+  assert.ok(cmds.includes("toggle_board_mode"));
   assert.ok(cmds.includes("toggle_sound_feedback"));
   assert.equal(cmds.includes("caregiver_mode"), false);
 
   const pRows = buildPracticeRows({ page: 1, suggestions: [], layoutMode: "frequency_prediction" });
   assert.ok(pRows[pRows.length - 1].some((c) => c.cmd === "practice_reset"));
+});
+
+run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC), and supports bedside simple mode", () => {
+  const ed = new Editor();
+  // Empty editor -> 0 dotted circles, 0 smart kar rows, 7 total rows
+  const emptyRows = buildWriteRows({ page: 1, suggestions: [], signPreview: ed.getSignPreviewState() });
+  assert.equal(emptyRows.length, 7);
+  assert.equal(emptyRows.flat().some((k) => (k.display || "").includes("\u25CC")), false);
+  assert.equal(emptyRows.flat().some((k) => k.isSmartKar), false);
+
+  // Type ব -> Smart Kar Row inserts cleanly at Row 1 with বা, বি, বী, বু, বে, বো, ব্, বং
+  ed.insertChar("ব", "consonant");
+  const afterB = buildWriteRows({ page: 1, suggestions: ["ব্যথা"], signPreview: ed.getSignPreviewState() });
+  assert.equal(afterB.length, 8);
+  assert.deepEqual(
+    afterB[1].map((k) => k.display),
+    ["বা", "বি", "বী", "বু", "বে", "বো", "ব্", "বং"]
+  );
+  assert.equal(afterB.flat().some((k) => (k.display || "").includes("\u25CC")), false);
+
+  // Pick বা -> Smart Kar Row disappears immediately (cannot double-apply kar)
+  ed.insertChar("\u09BE", "sign");
+  const afterBa = buildWriteRows({ page: 1, suggestions: ["বাবা"], signPreview: ed.getSignPreviewState() });
+  assert.equal(afterBa.length, 7);
+  assert.equal(afterBa.flat().some((k) => k.isSmartKar), false);
+
+  // Page 2 exposes attached post-marks বাং, বাঃ, বাঁ safely when canAttachMark=true
+  const p2AfterBa = buildWriteRows({ page: 2, suggestions: [], signPreview: ed.getSignPreviewState() });
+  assert.ok(p2AfterBa.flat().some((k) => k.display === "বাং"));
+  assert.equal(p2AfterBa.flat().some((k) => (k.display || "").includes("\u25CC")), false);
+
+  // Bedside Simple mode trims Row 6 clutter and exposes Quick Call bell
+  const simpleWrite = buildWriteRows({ page: 1, suggestions: [], boardMode: "simple" });
+  const recCmds = simpleWrite[simpleWrite.length - 1].map((c) => c.cmd);
+  assert.deepEqual(recCmds, ["undo", "quick_call", "clear_prompt", "pause"]);
+});
+
+run("Smart Write KLM benchmark improves everyday typing speed and predicts আমি তোমাকে ভালোবাসি। cleanly", () => {
+  const love = predictSmartWriteKlmSentence({
+    sentence: "আমি তোমাকে ভালোবাসি।",
+    words,
+    bigram,
+    dwellMs: 1000,
+    writeLayout: "frequency",
+  });
+  assert.equal(love.text, "আমি তোমাকে ভালোবাসি।");
+  assert.ok(love.estimatedMs <= 22000, `Expected <= 22s, got ${love.estimatedMs}ms`);
+
+  const oldNoPred = predictKlmSentence({
+    sentence: "আমি এখন ভালো আছি।",
+    layoutMode: "frequency_only",
+    words,
+    bigram,
+    dwellMs: 1000,
+  });
+  const smartNoPred = predictSmartWriteKlmSentence({
+    sentence: "আমি এখন ভালো আছি।",
+    usePrediction: false,
+    words,
+    bigram,
+    dwellMs: 1000,
+  });
+  assert.ok(smartNoPred.estimatedMs < oldNoPred.estimatedMs);
+  assert.equal(smartNoPred.text, "আমি এখন ভালো আছি।");
 });
 
 console.log("\nAll Step A-C enhancement tests passed!");

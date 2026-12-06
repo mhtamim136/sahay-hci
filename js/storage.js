@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS = {
   sessionLabel: "hand",        // "hand" | "foot" (label only; hardware ORs both to SPACE)
   appTheme: "dark",            // "dark" | "day" | "cream" | "contrast"
   writeLayout: "frequency",    // "frequency" | "alphabetical"
+  boardMode: "full",           // "full" | "simple" (bedside clutter-free mode)
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
   kbdFont: "Noto Sans Bengali",
   kbdFontSize: 28,
@@ -142,6 +143,7 @@ export function sanitizeSettings(raw) {
     sessionLabel: raw.sessionLabel === "foot" ? "foot" : "hand",
     appTheme: APP_THEMES[raw.appTheme] ? raw.appTheme : "dark",
     writeLayout: raw.writeLayout === "alphabetical" ? "alphabetical" : "frequency",
+    boardMode: raw.boardMode === "simple" ? "simple" : "full",
     soundFeedback: Boolean(raw.soundFeedback),
     kbdFont: validFont(raw.kbdFont),
     kbdFontSize: clamp(raw.kbdFontSize, 18, 44, DEFAULT_SETTINGS.kbdFontSize),

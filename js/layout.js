@@ -73,8 +73,8 @@ export const PAGE_1_ROWS = [
     key("উ", "উ", "vowel"),
     key("এ", "এ", "vowel"),
     key("ও", "ও", "vowel"),
-    key("\u0982", "\u0982", "post_mark"),
-    key("\u0983", "\u0983", "post_mark"),
+    key("\u0982", "ক\u0982", "post_mark"),
+    key("\u0983", "ক\u0983", "post_mark"),
   ],
   // Row 5 (Commands - matches Figure 3)
   [
@@ -151,9 +151,26 @@ export const PAGE_2_ROWS = [
 ];
 
 /**
- * Row 6 on Write: error-recovery, text formatting, PDF/Word export, and quick pause.
+ * Row 6 on Write: error-recovery, formatting/export (Full) or bedside Quick Call (Simple).
  */
-export function buildWriteRecoveryRow(page = 1) {
+export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
+  if (boardMode === "simple") {
+    if (page === 2) {
+      return [
+        cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
+        cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
+        cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
+        cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+        cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      ];
+    }
+    return [
+      cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
+      cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
+      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+    ];
+  }
   if (page === 2) {
     return [
       cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
@@ -173,6 +190,216 @@ export function buildWriteRecoveryRow(page = 1) {
     cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
   ];
 }
+
+const SMART_KAR_DEFS_P1 = [
+  { out: "\u09BE", type: "sign" },
+  { out: "\u09BF", type: "sign" },
+  { out: "\u09C0", type: "sign" },
+  { out: "\u09C1", type: "sign" },
+  { out: "\u09C7", type: "sign" },
+  { out: "\u09CB", type: "sign" },
+  { out: "\u09CD", type: "hasanta" },
+  { out: "\u0982", type: "post_mark" },
+];
+
+const SMART_KAR_DEFS_P2 = [
+  { out: "\u09C2", type: "sign" },
+  { out: "\u09C3", type: "sign" },
+  { out: "\u09C8", type: "sign" },
+  { out: "\u09CC", type: "sign" },
+  { out: "\u0983", type: "post_mark" },
+  { out: "\u0981", type: "chandrabindu" },
+];
+
+export function buildSmartKarRow(signBase, page = 1) {
+  if (!signBase) return [];
+  const defs = page === 2 ? SMART_KAR_DEFS_P2 : SMART_KAR_DEFS_P1;
+  return defs.map((d) => ({
+    kind: "char",
+    output: nfc(d.out),
+    display: nfc(signBase + d.out),
+    charType: d.type,
+    isSmartKar: true,
+  }));
+}
+
+export function buildPostMarkRow(signBase) {
+  if (!signBase) return [];
+  return [
+    { kind: "char", output: nfc("\u0982"), display: nfc(signBase + "\u0982"), charType: "post_mark", isSmartKar: true },
+    { kind: "char", output: nfc("\u0983"), display: nfc(signBase + "\u0983"), charType: "post_mark", isSmartKar: true },
+    { kind: "char", output: nfc("\u0981"), display: nfc(signBase + "\u0981"), charType: "chandrabindu", isSmartKar: true },
+  ];
+}
+
+export const WRITE_CMD_PAGE_1 = [
+  cmd("space", "স্পেস", { role: "action", icon: "␣" }),
+  key("।", "।", "punct"),
+  cmd("speak", "বলুন", { role: "speak", icon: "🔊" }),
+  cmd("backspace", "মুছুন", { role: "danger", icon: "⌫" }),
+  key("?", "?", "punct"),
+  cmd("page2", "আরও", { role: "page", icon: "➜" }),
+  cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "💬" }),
+  cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+];
+
+export const WRITE_CMD_PAGE_2 = [
+  cmd("page1", "ফিরুন", { role: "page", icon: "↩" }),
+  cmd("space", "স্পেস", { role: "action", icon: "␣" }),
+  cmd("speak", "বলুন", { role: "speak", icon: "🔊" }),
+  cmd("backspace", "মুছুন", { role: "danger", icon: "⌫" }),
+  key("।", "।", "punct"),
+];
+
+export const WRITE_FREQ_PAGE_1 = [
+  [
+    key("ক", "ক", "consonant"),
+    key("র", "র", "consonant"),
+    key("ব", "ব", "consonant"),
+    key("ম", "ম", "consonant"),
+    key("ন", "ন", "consonant"),
+    key("ত", "ত", "consonant"),
+    key("স", "স", "consonant"),
+    key("ল", "ল", "consonant"),
+  ],
+  [
+    key("দ", "দ", "consonant"),
+    key("প", "প", "consonant"),
+    key("খ", "খ", "consonant"),
+    key("ছ", "ছ", "consonant"),
+    key("ভ", "ভ", "consonant"),
+    key("জ", "জ", "consonant"),
+    key("গ", "গ", "consonant"),
+    key("হ", "হ", "consonant"),
+  ],
+  [
+    key("য", "য", "consonant"),
+    key("য়", "য়", "consonant"),
+    key("শ", "শ", "consonant"),
+    key("চ", "চ", "consonant"),
+    key("থ", "থ", "consonant"),
+    key("ধ", "ধ", "consonant"),
+    key("ট", "ট", "consonant"),
+    key("ড", "ড", "consonant"),
+  ],
+  [
+    key("অ", "অ", "vowel"),
+    key("আ", "আ", "vowel"),
+    key("ই", "ই", "vowel"),
+    key("উ", "উ", "vowel"),
+    key("এ", "এ", "vowel"),
+    key("ও", "ও", "vowel"),
+    key("ষ", "ষ", "consonant"),
+    key("ফ", "ফ", "consonant"),
+  ],
+  WRITE_CMD_PAGE_1,
+];
+
+export const WRITE_FREQ_PAGE_2_BASE = [
+  [
+    key("ঘ", "ঘ", "consonant"),
+    key("ঙ", "ঙ", "consonant"),
+    key("ঝ", "ঝ", "consonant"),
+    key("ঞ", "ঞ", "consonant"),
+    key("ঠ", "ঠ", "consonant"),
+    key("ঢ", "ঢ", "consonant"),
+    key("ণ", "ণ", "consonant"),
+    key("ৎ", "ৎ", "consonant"),
+  ],
+  [
+    key("ড়", "ড়", "consonant"),
+    key("ঈ", "ঈ", "vowel"),
+    key("ঊ", "ঊ", "vowel"),
+    key("ঐ", "ঐ", "vowel"),
+    key("ঔ", "ঔ", "vowel"),
+    key("ক্ষ", "ক্ষ", "conjunct"),
+    key("জ্ঞ", "জ্ঞ", "conjunct"),
+    key("ন্দ", "ন্দ", "conjunct"),
+  ],
+  [
+    key("ন্ত", "ন্ত", "conjunct"),
+    key("স্ত", "স্ত", "conjunct"),
+    key("ঙ্গ", "ঙ্গ", "conjunct"),
+    key("ত্র", "ত্র", "conjunct"),
+    key("দ্ধ", "দ্ধ", "conjunct"),
+  ],
+  WRITE_CMD_PAGE_2,
+];
+
+export const WRITE_ALPHA_PAGE_1 = [
+  [
+    key("অ", "অ", "vowel"),
+    key("আ", "আ", "vowel"),
+    key("ই", "ই", "vowel"),
+    key("ঈ", "ঈ", "vowel"),
+    key("উ", "উ", "vowel"),
+    key("ঊ", "ঊ", "vowel"),
+    key("এ", "এ", "vowel"),
+    key("ঐ", "ঐ", "vowel"),
+  ],
+  [
+    key("ও", "ও", "vowel"),
+    key("ঔ", "ঔ", "vowel"),
+    key("ক", "ক", "consonant"),
+    key("খ", "খ", "consonant"),
+    key("গ", "গ", "consonant"),
+    key("ঘ", "ঘ", "consonant"),
+    key("ঙ", "ঙ", "consonant"),
+    key("চ", "চ", "consonant"),
+  ],
+  [
+    key("ছ", "ছ", "consonant"),
+    key("জ", "জ", "consonant"),
+    key("ঝ", "ঝ", "consonant"),
+    key("ঞ", "ঞ", "consonant"),
+    key("ট", "ট", "consonant"),
+    key("ঠ", "ঠ", "consonant"),
+    key("ড", "ড", "consonant"),
+    key("ঢ", "ঢ", "consonant"),
+  ],
+  [
+    key("ণ", "ণ", "consonant"),
+    key("ত", "ত", "consonant"),
+    key("থ", "থ", "consonant"),
+    key("দ", "দ", "consonant"),
+    key("ধ", "ধ", "consonant"),
+    key("ন", "ন", "consonant"),
+    key("প", "প", "consonant"),
+    key("ফ", "ফ", "consonant"),
+  ],
+  WRITE_CMD_PAGE_1,
+];
+
+export const WRITE_ALPHA_PAGE_2_BASE = [
+  [
+    key("ব", "ব", "consonant"),
+    key("ভ", "ভ", "consonant"),
+    key("ম", "ম", "consonant"),
+    key("য", "য", "consonant"),
+    key("র", "র", "consonant"),
+    key("ল", "ল", "consonant"),
+    key("শ", "শ", "consonant"),
+    key("ষ", "ষ", "consonant"),
+  ],
+  [
+    key("স", "স", "consonant"),
+    key("হ", "হ", "consonant"),
+    key("ড়", "ড়", "consonant"),
+    key("য়", "য়", "consonant"),
+    key("ৎ", "ৎ", "consonant"),
+    key("ক্ষ", "ক্ষ", "conjunct"),
+    key("জ্ঞ", "জ্ঞ", "conjunct"),
+    key("ন্দ", "ন্দ", "conjunct"),
+  ],
+  [
+    key("ন্ত", "ন্ত", "conjunct"),
+    key("স্ত", "স্ত", "conjunct"),
+    key("ঙ্গ", "ঙ্গ", "conjunct"),
+    key("ত্র", "ত্র", "conjunct"),
+    key("দ্ধ", "দ্ধ", "conjunct"),
+  ],
+  WRITE_CMD_PAGE_2,
+];
 
 /**
  * Plain alphabetical layout (Condition A in Section 7 Evaluation Plan).
@@ -264,8 +491,8 @@ export const PAGE_2_ALPHA_ROWS = [
   ],
   // Row 4: ং ঃ ঁ + 5 conjuncts (8)
   [
-    key("\u0982", "\u0982", "post_mark"),
-    key("\u0983", "\u0983", "post_mark"),
+    key("\u0982", "ক\u0982", "post_mark"),
+    key("\u0983", "ক\u0983", "post_mark"),
     key("\u0981", "কঁ", "chandrabindu"),
     key("ক্ষ", "ক্ষ", "conjunct"),
     key("জ্ঞ", "জ্ঞ", "conjunct"),
@@ -424,6 +651,11 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
         { role: settings.soundFeedback ? "speak" : "nav", icon: "🔔" }
       ),
+      cmd(
+        "toggle_board_mode",
+        `বোর্ড: ${settings.boardMode === "simple" ? "সহজ (বেডসাইড)" : "সম্পূর্ণ"}`,
+        { role: "action", icon: "🧩" }
+      ),
     ],
     // Row 1: Keyboard font family & size
     [
@@ -491,18 +723,35 @@ export function buildHelpRows() {
  * Supports both Frequency layout (default) and Alphabetical (ক, খ, গ) layout.
  * Row 0 is the suggestion bar (empty array when no suggestions — Scanner skips empty rows).
  */
-export function buildWriteRows({ page = 1, suggestions = [], writeLayout = "frequency" } = {}) {
+export function buildWriteRows({
+  page = 1,
+  suggestions = [],
+  writeLayout = "frequency",
+  signPreview = null,
+  boardMode = "full",
+} = {}) {
   const suggestionRow = (suggestions || []).slice(0, 5).map((word) => ({
     kind: "suggestion",
     word: nfc(word),
     display: nfc(word),
   }));
   const isAlpha = writeLayout === "alphabetical";
-  const bodyRows = isAlpha
-    ? (page === 2 ? PAGE_2_ALPHA_ROWS : PAGE_1_ALPHA_ROWS)
-    : (page === 2 ? PAGE_2_ROWS : PAGE_1_ROWS);
-  const recoveryRow = buildWriteRecoveryRow(page);
-  return [suggestionRow, ...bodyRows, recoveryRow];
+  const pageRows = isAlpha
+    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)
+    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE : WRITE_FREQ_PAGE_1);
+
+  const canKar = Boolean(signPreview?.canAttachSign && signPreview?.signBase);
+  const canPostMark = Boolean(!canKar && signPreview?.canAttachMark && signPreview?.signBase);
+
+  const smartKarRows = canKar ? [buildSmartKarRow(signPreview.signBase, page)] : [];
+  let bodyRows = pageRows;
+  if (page === 2 && canPostMark) {
+    // Attach contextual ং ঃ ঁ cleanly to Row 3 (conjuncts row) on Page 2 without showing dead dots
+    const markItems = buildPostMarkRow(signPreview.signBase);
+    bodyRows = [pageRows[0], pageRows[1], [...pageRows[2], ...markItems], pageRows[3]];
+  }
+  const recoveryRow = buildWriteRecoveryRow(page, boardMode);
+  return [suggestionRow, ...smartKarRows, ...bodyRows, recoveryRow];
 }
 
 /**

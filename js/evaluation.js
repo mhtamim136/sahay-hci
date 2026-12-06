@@ -4,11 +4,13 @@
  */
 
 import { normalizeBangla } from "./bangla.js";
+import { Editor } from "./editor.js";
 import {
   PAGE_1_ROWS,
   PAGE_2_ROWS,
   PAGE_1_ALPHA_ROWS,
   PAGE_2_ALPHA_ROWS,
+  buildWriteRows,
 } from "./layout.js";
 import { suggestLocal } from "./predictor.js";
 
@@ -280,6 +282,143 @@ export function predictKlmSentence({
     estimatedMs: Math.round(totalMs),
     estimatedSelections: totalSelections,
     estimatedPresses: totalSelections * 2,
+  };
+}
+
+/**
+ * Exact KLM simulation for the Smart Write keyboard (with dynamic Smart Kar Row,
+ * clean 26-consonant Page 1, and optional prediction).
+ */
+export function predictSmartWriteKlmSentence({
+  sentence,
+  words = [],
+  bigram = {},
+  dwellMs = 1000,
+  pressMs = 250,
+  writeLayout = "frequency",
+  usePrediction = true,
+  boardMode = "full",
+}) {
+  const text = normalizeBangla(sentence);
+  const ed = new Editor();
+  let totalMs = 0;
+  let totalSelections = 0;
+  let currentPage = 1;
+
+  const findInRows = (rows, pred) => {
+    let activeIdx = 0;
+    for (let r = 0; r < rows.length; r++) {
+      if (!rows[r] || rows[r].length === 0) continue;
+      for (let c = 0; c < rows[r].length; c++) {
+        if (pred(rows[r][c])) {
+          return { activeRow: activeIdx, col: c, item: rows[r][c] };
+        }
+      }
+      activeIdx++;
+    }
+    return null;
+  };
+
+  // Tokenize sentence using known 8 conjuncts on Page 2
+  const knownConj = ["ক্ষ", "জ্ঞ", "ন্দ", "ন্ত", "স্ত", "ঙ্গ", "ত্র", "দ্ধ"];
+  const splitTokens = (core) => {
+    const out = [];
+    let i = 0;
+    while (i < core.length) {
+      let matched = null;
+      for (const conj of knownConj) {
+        if (core.startsWith(conj, i)) {
+          matched = conj;
+          break;
+        }
+      }
+      if (matched) {
+        out.push(matched);
+        i += matched.length;
+      } else {
+        out.push(core[i]);
+        i += 1;
+      }
+    }
+    return out;
+  };
+
+  const getRows = (page, sugs) =>
+    buildWriteRows({
+      page,
+      suggestions: sugs,
+      writeLayout,
+      signPreview: ed.getSignPreviewState(),
+      boardMode,
+    });
+
+  const selectTarget = (pred) => {
+    const sugs = usePrediction
+      ? suggestLocal(ed.getPrefix(), ed.getPrevWord(), words, bigram, 5)
+      : [];
+    let rows = getRows(currentPage, sugs);
+    let pos = findInRows(rows, pred);
+    if (!pos) {
+      const targetCmd = currentPage === 1 ? "page2" : "page1";
+      const sw = findInRows(rows, (k) => k.kind === "cmd" && k.cmd === targetCmd);
+      if (!sw) return null;
+      totalMs += klmSelectionMs(sw.activeRow, sw.col, dwellMs, pressMs);
+      totalSelections += 1;
+      currentPage = currentPage === 1 ? 2 : 1;
+      rows = getRows(currentPage, sugs);
+      pos = findInRows(rows, pred);
+    }
+    if (!pos) return null;
+    totalMs += klmSelectionMs(pos.activeRow, pos.col, dwellMs, pressMs);
+    totalSelections += 1;
+    return pos.item;
+  };
+
+  const segs = text.split(" ");
+  for (let wi = 0; wi < segs.length; wi++) {
+    const token = segs[wi];
+    const hasTrailingSpace = wi < segs.length - 1;
+    const punctMatch = token.match(/^(.+?)([।?])$/);
+    const wordCore = punctMatch ? punctMatch[1] : token;
+    const trailingPunct = punctMatch ? punctMatch[2] : "";
+
+    const chars = splitTokens(wordCore);
+    let accepted = false;
+    for (let si = 0; si < chars.length; si++) {
+      const sugs = usePrediction
+        ? suggestLocal(ed.getPrefix(), ed.getPrevWord(), words, bigram, 5)
+        : [];
+      if (sugs.includes(wordCore)) {
+        const sugItem = selectTarget((k) => k.kind === "suggestion" && k.word === wordCore);
+        if (sugItem) {
+          ed.acceptSuggestion(sugItem.word);
+          accepted = true;
+          break;
+        }
+      }
+      const ch = chars[si];
+      const item = selectTarget((k) => k.kind === "char" && k.output === ch);
+      if (item) {
+        ed.insertChar(item.output, item.charType);
+      }
+    }
+
+    if (!accepted && hasTrailingSpace && !trailingPunct) {
+      const sp = selectTarget((k) => k.kind === "cmd" && k.cmd === "space");
+      if (sp) ed.insertSpace();
+    }
+
+    if (trailingPunct) {
+      const p = selectTarget((k) => k.kind === "char" && k.output === trailingPunct);
+      if (p) ed.insertChar(p.output, p.charType);
+    }
+  }
+
+  return {
+    estimatedMs: Math.round(totalMs),
+    estimatedSelections: totalSelections,
+    estimatedPresses: totalSelections * 2,
+    text: ed.getPlainText().trim(),
   };
 }
 

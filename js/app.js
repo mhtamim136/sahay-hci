@@ -70,6 +70,7 @@ let pendingGridRebuild = false;
 let pendingRow0Render = false;
 let pendingOverlayRows = null;
 let pendingTabRebuild = false;
+let lastWriteSig = "";
 
 let phraseCategories = [];
 let activePhraseCatId = "needs";
@@ -153,6 +154,7 @@ const dom = {
   lblEditorFontMeta: document.getElementById("lbl-editor-font-meta"),
   setAppTheme: document.getElementById("set-app-theme"),
   setWriteLayout: document.getElementById("set-write-layout"),
+  setBoardMode: document.getElementById("set-board-mode"),
   setSoundFeedback: document.getElementById("set-sound-feedback"),
   setKbdFont: document.getElementById("set-kbd-font"),
   setKbdSize: document.getElementById("set-kbd-size"),
@@ -294,6 +296,30 @@ function playSwitchSound(accepted = true) {
   }
 }
 
+function playAlertChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    const now = audioCtx.currentTime;
+    [784, 988, 784].forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.14, now + idx * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + idx * 0.16);
+      osc.stop(now + idx * 0.16 + 0.15);
+    });
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+}
+
 function applyVisualSettings(s) {
   const root = document.documentElement;
   document.body.dataset.theme = s.appTheme || "dark";
@@ -318,7 +344,9 @@ function applyVisualSettings(s) {
 }
 
 function updateSettings(patch, { rebuildScanGrid = true } = {}) {
-  const layoutChanged = patch.writeLayout && patch.writeLayout !== settings.writeLayout;
+  const layoutChanged =
+    (patch.writeLayout && patch.writeLayout !== settings.writeLayout) ||
+    (patch.boardMode && patch.boardMode !== settings.boardMode);
   settings = saveSettings({ ...settings, ...patch });
   applyVisualSettings(settings);
   logger.setSessionLabel(settings.sessionLabel);
@@ -390,6 +418,7 @@ function syncSettingsControls() {
   }
   if (dom.setAppTheme) dom.setAppTheme.value = settings.appTheme || "dark";
   if (dom.setWriteLayout) dom.setWriteLayout.value = settings.writeLayout || "frequency";
+  if (dom.setBoardMode) dom.setBoardMode.value = settings.boardMode || "full";
   if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
@@ -471,25 +500,29 @@ function renderEditor() {
 
 function applyDynamicSignPresentation(btn, item, preview) {
   if (!item || item.kind !== "char") return;
-  btn.classList.remove("scan-key--sign-ready", "scan-key--sign-disabled");
+  btn.classList.remove("scan-key--sign-ready", "scan-key--sign-disabled", "scan-key--kar-dynamic");
+  if (item.isSmartKar) {
+    btn.textContent = item.display;
+    btn.classList.add("scan-key--sign-ready", "scan-key--kar-dynamic");
+    return;
+  }
   if (item.charType === "sign" || item.charType === "hasanta") {
     if (preview.canAttachSign && preview.signBase) {
       btn.textContent = normalizeBangla(preview.signBase + item.output);
       btn.classList.add("scan-key--sign-ready");
     } else {
-      btn.textContent = "\u25CC" + item.output;
+      // Sample base "ক" avoids confusing Unicode dotted circles (◌) in static Practice grids
+      btn.textContent = normalizeBangla("ক" + item.output);
       btn.classList.add("scan-key--sign-disabled");
     }
-  } else if (item.charType === "chandrabindu") {
+  } else if (item.charType === "chandrabindu" || item.charType === "post_mark") {
     if (preview.canAttachMark && preview.signBase) {
       btn.textContent = normalizeBangla(preview.signBase + item.output);
       btn.classList.add("scan-key--sign-ready");
     } else {
-      btn.textContent = "\u25CC" + item.output;
+      btn.textContent = normalizeBangla("ক" + item.output);
       btn.classList.add("scan-key--sign-disabled");
     }
-  } else if (item.charType === "post_mark") {
-    btn.classList.add(preview.canAttachMark ? "scan-key--sign-ready" : "scan-key--sign-disabled");
   }
 }
 
@@ -573,6 +606,8 @@ function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowCl
         rowEl.classList.add("is-empty-placeholder");
         rowEl.textContent = "এই অংশের জন্য শব্দ পরামর্শ নেই — বর্ণ বেছে টাইপ করুন";
       }
+    } else if (isWrite && row.some((k) => k.isSmartKar)) {
+      rowEl.classList.add("scan-row--smart-kar");
     } else if (isWrite && rIdx === rows.length - 1) {
       rowEl.classList.add("scan-row--recovery");
     }
@@ -786,6 +821,13 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
 let writeGrid = { rowEls: [], cellEls: [] };
 let overlayGrid = { rowEls: [], cellEls: [] };
 
+function getWriteStructSignature(preview) {
+  const karActive = Boolean(preview?.canAttachSign && preview?.signBase);
+  const postMarkActive = Boolean(writePage === 2 && !karActive && preview?.canAttachMark && preview?.signBase);
+  const base = karActive || postMarkActive ? preview.signBase : "";
+  return `${writePage}:${karActive}:${postMarkActive}:${base}:${settings.writeLayout}:${settings.boardMode}`;
+}
+
 function renderSuggestionRowDOM(suggestions) {
   const rowEl = writeGrid.rowEls[0];
   if (!rowEl) return;
@@ -793,6 +835,8 @@ function renderSuggestionRowDOM(suggestions) {
     page: writePage,
     suggestions,
     writeLayout: settings.writeLayout,
+    signPreview: editor.getSignPreviewState(),
+    boardMode: settings.boardMode,
   });
   const sugRow = rows[0];
   rowEl.innerHTML = "";
@@ -818,7 +862,7 @@ function renderSuggestionRowDOM(suggestions) {
   writeGrid.cellEls[0] = rowCells;
 }
 
-function refreshSuggestions({ immediateRow0 = false } = {}) {
+function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {}) {
   currentSuggestions = suggestLocal(
     editor.getPrefix(),
     editor.getPrevWord(),
@@ -826,12 +870,25 @@ function refreshSuggestions({ immediateRow0 = false } = {}) {
     lexicon.bigram,
     5
   );
+  const signPreview = editor.getSignPreviewState();
+  const nextSig = getWriteStructSignature(signPreview);
+  const structChanged = nextSig !== lastWriteSig;
   const nextRows = buildWriteRows({
     page: writePage,
     suggestions: currentSuggestions,
     writeLayout: settings.writeLayout,
+    signPreview,
+    boardMode: settings.boardMode,
   });
   writeScanner.setRows(nextRows);
+    if (structChanged) {
+      if (immediateGrid) {
+        rebuildWriteKeyboard({ restart: Boolean(immediateGrid === "restart") });
+      } else {
+        pendingGridRebuild = true;
+      }
+      return;
+    }
   updateDynamicSignKeys(writeGrid, nextRows, editor);
   if (immediateRow0) {
     renderSuggestionRowDOM(currentSuggestions);
@@ -842,19 +899,29 @@ function refreshSuggestions({ immediateRow0 = false } = {}) {
 }
 
 function rebuildWriteKeyboard({ restart = false } = {}) {
+  const signPreview = editor.getSignPreviewState();
   const rows = buildWriteRows({
     page: writePage,
     suggestions: currentSuggestions,
     writeLayout: settings.writeLayout,
+    signPreview,
+    boardMode: settings.boardMode,
   });
+  lastWriteSig = getWriteStructSignature(signPreview);
+  const hasSmartKar = Boolean(signPreview.canAttachSign && signPreview.signBase);
+  dom.keyboardRows?.closest(".keyboard-panel")?.classList.toggle("has-smart-kar", hasSmartKar);
   const layoutTag = settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক" : "ফ্রিকোয়েন্সি";
-  dom.kbdPageLabel.textContent =
-    writePage === 2
-      ? `বাংলা কিবোর্ড (${layoutTag}) — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)`
-      : `বাংলা কিবোর্ড (${layoutTag}) — পেজ ১`;
+  if (hasSmartKar) {
+    dom.kbdPageLabel.textContent = `‘${signPreview.signBase}’-এর কার-চিহ্ন (সারি ১) — যুক্ত করতে বেছে নিন · ${layoutTag} (পেজ ${writePage})`;
+  } else {
+    dom.kbdPageLabel.textContent =
+      writePage === 2
+        ? `বাংলা কিবোর্ড (${layoutTag}) — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)`
+        : `বাংলা কিবোর্ড (${layoutTag}) — পেজ ১`;
+  }
   writeGrid = renderGrid(dom.keyboardRows, rows, {
     isWrite: true,
-    signPreview: editor.getSignPreviewState(),
+    signPreview,
   });
   writeScanner.setRows(rows);
   pendingGridRebuild = false;
@@ -1165,7 +1232,7 @@ function handleSelectItem(item, meta) {
     } else {
       playSwitchSound(true);
       renderEditor();
-      refreshSuggestions({ immediateRow0: true });
+      refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       recordTypingSelectionForAdaptive("char", meta);
     }
     return "continue";
@@ -1182,7 +1249,7 @@ function handleSelectItem(item, meta) {
       }
     } else {
       renderEditor();
-      refreshSuggestions({ immediateRow0: true });
+      refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       recordTypingSelectionForAdaptive("suggestion", meta);
     }
     return "continue";
@@ -1198,7 +1265,7 @@ function handleSelectItem(item, meta) {
         refreshPracticeSuggestions({ immediateRow0: true });
       } else {
         renderEditor();
-        refreshSuggestions({ immediateRow0: true });
+        refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
         recordTypingSelectionForAdaptive("space", meta);
       }
       return "continue";
@@ -1210,7 +1277,7 @@ function handleSelectItem(item, meta) {
         refreshPracticeSuggestions({ immediateRow0: true });
       } else {
         renderEditor();
-        refreshSuggestions({ immediateRow0: true });
+        refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       }
       return "continue";
 
@@ -1225,7 +1292,7 @@ function handleSelectItem(item, meta) {
         showFeedback("আগের অবস্থায় ফিরে এসেছে (Undo)।");
       } else {
         renderEditor();
-        refreshSuggestions({ immediateRow0: true });
+        refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
         showFeedback("আগের অবস্থায় ফিরে এসেছে (Undo)।");
       }
       return "continue";
@@ -1250,7 +1317,13 @@ function handleSelectItem(item, meta) {
         } else {
           pendingGridRebuild = true;
           writeScanner.setRows(
-            buildWriteRows({ page: writePage, suggestions: currentSuggestions, writeLayout: settings.writeLayout })
+            buildWriteRows({
+              page: writePage,
+              suggestions: currentSuggestions,
+              writeLayout: settings.writeLayout,
+              signPreview: editor.getSignPreviewState(),
+              boardMode: settings.boardMode,
+            })
           );
         }
       }
@@ -1275,11 +1348,24 @@ function handleSelectItem(item, meta) {
         } else {
           pendingGridRebuild = true;
           writeScanner.setRows(
-            buildWriteRows({ page: writePage, suggestions: currentSuggestions, writeLayout: settings.writeLayout })
+            buildWriteRows({
+              page: writePage,
+              suggestions: currentSuggestions,
+              writeLayout: settings.writeLayout,
+              signPreview: editor.getSignPreviewState(),
+              boardMode: settings.boardMode,
+            })
           );
         }
       }
       return "continue";
+
+    case "quick_call": {
+      playAlertChime();
+      tts.speak("দয়া করে একটু কাছে আসুন, আমার সহায়তা প্রয়োজন।");
+      showFeedback("🔔 সাহায্যের ডাক পাঠানো হয়েছে — দয়া করে কাছে আসুন!", true);
+      return "continue";
+    }
 
     case "speak": {
       const text = targetEd.getPlainText();
@@ -1489,6 +1575,7 @@ function handleSelectItem(item, meta) {
 
     case "cycle_app_theme":
     case "toggle_write_layout":
+    case "toggle_board_mode":
     case "toggle_sound_feedback":
     case "cycle_kbd_font":
     case "kbd_size_down":
@@ -1510,6 +1597,9 @@ function handleSelectItem(item, meta) {
       } else if (item.cmd === "toggle_write_layout") {
         const nextLayout = settings.writeLayout === "alphabetical" ? "frequency" : "alphabetical";
         updateSettings({ writeLayout: nextLayout }, opts);
+      } else if (item.cmd === "toggle_board_mode") {
+        const nextBoard = settings.boardMode === "simple" ? "full" : "simple";
+        updateSettings({ boardMode: nextBoard }, opts);
       } else if (item.cmd === "toggle_sound_feedback") {
         updateSettings({ soundFeedback: !settings.soundFeedback }, opts);
       } else if (item.cmd === "cycle_kbd_font") {
@@ -1620,7 +1710,7 @@ function handleSelectItem(item, meta) {
     case "confirm_clear":
       editor.clearAll();
       renderEditor();
-      refreshSuggestions({ immediateRow0: true });
+      refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       closeOverlay({ resumeWrite: true });
       showFeedback("সব লেখা মুছে ফেলা হয়েছে (প্রয়োজনে 'বাতিল' দিয়ে ফেরানো যাবে)।");
       return "navigate";
@@ -1921,7 +2011,7 @@ window.addEventListener("keydown", (e) => {
     } else {
       editor.backspace();
       renderEditor();
-      refreshSuggestions({ immediateRow0: canSyncRow0 });
+      refreshSuggestions({ immediateRow0: canSyncRow0, immediateGrid: sc && !sc.paused && !sc.asleep && currentTab === "write" && !activeOverlay ? "restart" : true });
     }
     updateLogCount();
   }
@@ -2003,6 +2093,7 @@ function bindSettingControl(el, getPatch) {
 
 bindSettingControl(dom.setAppTheme, (el) => ({ appTheme: el.value }));
 bindSettingControl(dom.setWriteLayout, (el) => ({ writeLayout: el.value }));
+bindSettingControl(dom.setBoardMode, (el) => ({ boardMode: el.value }));
 bindSettingControl(dom.setSoundFeedback, (el) => ({ soundFeedback: el.value === "true" }));
 bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
 bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));

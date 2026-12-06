@@ -28,14 +28,17 @@
   --key-sugg-border: #86efac;
 
   --key-cmd-bg: #e2e8f0;
-  --key-speak-bg: #ccfbf1;
-  --key-speak-ink: #134e4a;
+  --key-speak-bg: #0f766e;
+  --key-speak-ink: #ffffff;
   --key-danger-bg: #ffe4e6;
   --key-danger-ink: #881337;
   --key-undo-bg: #fef3c7;
   --key-undo-ink: #78350f;
   --key-nav-bg: #e0e7ff;
   --key-nav-ink: #1e1b4b;
+  --key-tool-bg: #e2e8f0;
+  --key-tool-ink: #334155;
+  --key-tool-border: #94a3b8;
 
   /* Configurable highlight tokens */
   --hl-row-border: #facc15;
@@ -146,11 +149,17 @@ body[data-theme="contrast"] .scan-key--role-cat {
   border-color: #ffffff;
 }
 
-body[data-theme="contrast"] .scan-key--role-speak,
-body[data-theme="contrast"] .scan-key--role-export {
-  background: #064e3b;
-  color: #ecfdf5;
-  border-color: #6ee7b7;
+body[data-theme="contrast"] .scan-key--role-speak {
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #5eead4;
+}
+
+body[data-theme="contrast"] .scan-key--role-export,
+body[data-theme="contrast"] .scan-key--role-format {
+  background: #18181b;
+  color: #cbd5e1;
+  border-color: #94a3b8;
 }
 
 body[data-theme="contrast"] .scan-key--role-danger {
@@ -167,11 +176,16 @@ body[data-theme="contrast"] .scan-key--role-undo {
 
 body[data-theme="contrast"] .scan-key--role-nav,
 body[data-theme="contrast"] .scan-key--role-page,
-body[data-theme="contrast"] .scan-key--role-format,
 body[data-theme="contrast"] .scan-key--role-action {
   background: #1e1b4b;
   color: #e0e7ff;
   border-color: #a5b4fc;
+}
+
+body[data-theme="contrast"] .scan-key--kar-dynamic {
+  background: #0c4a6e;
+  color: #e0f2fe;
+  border-color: #38bdf8;
 }
 
 body[data-theme="day"] .scan-row.scan-row-active,
@@ -488,6 +502,13 @@ button {
   gap: 6px;
 }
 
+.top-bar,
+.editor-meta,
+.keyboard-header,
+.status-bar {
+  user-select: none;
+}
+
 .keyboard-header {
   display: flex;
   align-items: center;
@@ -519,6 +540,18 @@ button {
 
 .scan-row--recovery {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.scan-row--smart-kar {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.scan-key--kar-dynamic {
+  background: var(--key-sign-bg);
+  color: #0c4a6e;
+  border-color: #38bdf8;
+  font-weight: 700;
 }
 
 .scan-row.is-empty-placeholder {
@@ -590,7 +623,7 @@ button {
 .scan-key--role-speak {
   background: var(--key-speak-bg);
   color: var(--key-speak-ink);
-  border-color: #5eead4;
+  border-color: #2dd4bf;
 }
 
 .scan-key--role-danger {
@@ -612,16 +645,11 @@ button {
   border-color: #a5b4fc;
 }
 
-.scan-key--role-format {
-  background: #ede9fe;
-  color: #4c1d95;
-  border-color: #c4b5fd;
-}
-
+.scan-key--role-format,
 .scan-key--role-export {
-  background: #ecfdf5;
-  color: #065f46;
-  border-color: #6ee7b7;
+  background: var(--key-tool-bg);
+  color: var(--key-tool-ink);
+  border-color: var(--key-tool-border);
 }
 
 .scan-key--role-action {
@@ -1156,7 +1184,17 @@ button {
     min-height: clamp(36px, 5.2vh, 46px);
     font-size: clamp(18px, calc(var(--kbd-size) * 0.88), var(--kbd-size));
   }
-  .scan-key--cmd {
+  .keyboard-panel.has-smart-kar .scan-rows {
+    gap: 3px;
+  }
+  .keyboard-panel.has-smart-kar .scan-key {
+    min-height: clamp(31px, 4.3vh, 38px);
+  }
+  .keyboard-panel.has-smart-kar .scan-key:not(.scan-key--cmd) {
+    font-size: clamp(16px, calc(var(--kbd-size) * 0.82), 25px);
+  }
+  .scan-key--cmd,
+  .keyboard-panel.has-smart-kar .scan-key--cmd {
     font-size: clamp(12px, calc(var(--kbd-size) * 0.5), 16px);
   }
   .status-bar {
