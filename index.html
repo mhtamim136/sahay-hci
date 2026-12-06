@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>সহায় (Sahay) — বাংলা এক-সুইচ কিবোর্ড</title>
+  <link rel="stylesheet" href="css/fonts.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-mode="switch">
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <span class="brand-logo">সহায় · Sahay</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary pages">
+        <button class="nav-tab is-active" data-tab="write" type="button">লিখুন (Write)</button>
+        <button class="nav-tab" data-tab="phrases" type="button">ফ্রেজ (Phrases)</button>
+        <button class="nav-tab" data-tab="practice" type="button">অনুশীলন (Practice)</button>
+        <button class="nav-tab" data-tab="settings" type="button">সেটিংস (Settings)</button>
+        <button class="nav-tab" data-tab="help" type="button">সাহায্য (Help)</button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
+          ⬇ CSV লগ (<span id="log-count">0</span>)
+        </button>
+        <button id="btn-caregiver-toggle" class="btn-utility" type="button" title="শুধুমাত্র মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
+          পরিচর্যাকারী মোড: বন্ধ
+        </button>
+      </div>
+    </header>
+
+    <!-- Visibility / Safety Banners -->
+    <div id="banner-paused" class="state-banner state-banner--paused is-hidden" role="status" aria-live="polite">
+      <span>⏸ স্ক্যানিং বিরতিতে আছে — চালু করতে আপনার সুইচ (Space) চাপুন (প্রথম চাপে কিছু সিলেক্ট হবে না)।</span>
+      <button id="btn-resume-banner" class="btn-resume-safe" type="button">চালু করুন (Resume)</button>
+    </div>
+
+    <div id="banner-asleep" class="state-banner state-banner--asleep is-hidden" role="status" aria-live="polite">
+      <span>💤 বিশ্রাম অবস্থায় আছে (৩ বার কোনো চাপ না আসায় থেমেছে) — আবার শুরু করতে সুইচ (Space) চাপুন।</span>
+      <button id="btn-wake-banner" class="btn-resume-safe" type="button">জাগান (Wake)</button>
+    </div>
+
+    <div id="banner-caregiver" class="state-banner state-banner--caregiver is-hidden" role="status" aria-live="polite">
+      <span>🛠 পরিচর্যাকারী মোড (Caregiver Mode) চালু আছে — সাধারণ কিবোর্ড/মাউস কাজ করবে, এক-সুইচ স্ক্যানিং বন্ধ।</span>
+      <button id="btn-exit-caregiver" class="btn-resume-safe" type="button">এক-সুইচ মোডে ফিরুন</button>
+    </div>
+
+    <div id="banner-feedback" class="state-banner state-banner--toast is-hidden" role="status" aria-live="polite">
+      <span id="feedback-text"></span>
+    </div>
+
+    <!-- WRITE VIEW (Phase 1) -->
+    <main id="view-write" class="view-panel is-active">
+      <section class="editor-card" aria-label="Typed Bangla text">
+        <div class="editor-meta">
+          <span>লেখার ঘর · কার্সর শেষে থাকে (একবারে একটি পূর্ণ বর্ণ/যুক্তাক্ষর মুছে যায়)</span>
+          <div class="editor-style-pills">
+            <button id="pill-bold" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Bold (গাঢ়)"><strong>B</strong></button>
+            <button id="pill-italic" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Italic (বাঁকা)"><em>I</em></button>
+            <button id="pill-underline" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Underline (নিচে দাগ)"><u>U</u></button>
+            <button id="btn-apply-lastword" class="style-pill style-pill--btn" type="button" tabindex="-1" title="সক্রিয় ফরম্যাট শেষ শব্দে প্রয়োগ করুন">শেষ শব্দে</button>
+            <button id="btn-export-pdf" class="style-pill style-pill--export" type="button" tabindex="-1" title="PDF ফাইল ডাউনলোড করুন">⬇ PDF</button>
+            <button id="btn-export-docx" class="style-pill style-pill--export" type="button" tabindex="-1" title="Word (.docx) ফাইল ডাউনলোড করুন">⬇ Word</button>
+            <span id="grapheme-count" class="style-pill">০ বর্ণ</span>
+          </div>
+        </div>
+        <div id="editor-output" class="editor-surface" aria-live="polite">
+          <span class="editor-placeholder">এখানে আপনার লেখা দেখা যাবে… শুরু করতে সুইচ (Space) চাপুন</span><span class="editor-cursor" aria-hidden="true"></span>
+        </div>
+      </section>
+
+      <section class="keyboard-panel" aria-label="Bangla scanning keyboard">
+        <div class="keyboard-header">
+          <span id="kbd-page-label">বাংলা কিবোর্ড — পেজ ১ (সর্বাধিক ব্যবহৃত বর্ণ)</span>
+          <span id="scan-state-label">অবস্থা: সারি স্ক্যান হচ্ছে</span>
+        </div>
+        <div id="keyboard-rows" class="scan-rows"></div>
+      </section>
+    </main>
+
+    <!-- PLACEHOLDER VIEWS FOR UPCOMING PHASES -->
+    <section id="view-phrases" class="view-panel" aria-label="Phrases">
+      <div class="placeholder-card">
+        <h2>ফ্রেজ বোর্ড (Phrases) — Phase 4-এ যুক্ত হবে</h2>
+        <p>এখানে প্রয়োজন, স্বাস্থ্য, পরিবার ও অনুভূতির তৈরি বাক্যগুলো দুই-কলামে স্ক্যান করে দ্রুত বলা যাবে।</p>
+        <div class="placeholder-back-row">
+          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-practice" class="view-panel" aria-label="Practice">
+      <div class="placeholder-card">
+        <h2>অনুশীলন (Practice) — Phase 5-এ যুক্ত হবে</h2>
+        <p>লক্ষ্য বাক্য টাইপিং, KLM ও মূল্যায়ন মেট্রিক এবং CSV বিশ্লেষণ এখানে থাকবে। এখনই Write স্ক্রিনের উপরের <strong>CSV লগ</strong> বাটন থেকে Phase 1-এর সব ইভেন্ট লগ ডাউনলোড করা যায়।</p>
+        <div class="placeholder-back-row">
+          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view-panel" aria-label="Settings">
+      <div class="placeholder-card">
+        <h2>সেটিংস (Settings) — Phase 4-এ যুক্ত হবে</h2>
+        <p>ফন্ট পরিবার ও আকার (কিবোর্ড ও লেখার জন্য আলাদা), স্ক্যান গতি, হাইলাইট রঙ, ভয়েস ও হাত/পা লেবেল সেটিংস এখানে থাকবে।</p>
+        <div class="placeholder-back-row">
+          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-help" class="view-panel" aria-label="Help">
+      <div class="placeholder-card">
+        <h2>সাহায্য (Help) — Phase 4-এ যুক্ত হবে</h2>
+        <p>পরিচর্যাকারীদের জন্য সুইচ সংযোগ, অবস্থান ও ব্যবহারের ধাপগুলো এখানে থাকবে। এখন পরীক্ষার জন্য আপনার কিবোর্ডের <strong>Space</strong> কী চাপলেই এক-সুইচ হিসেবে কাজ করবে।</p>
+        <div class="placeholder-back-row">
+          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Status Bar -->
+    <footer class="status-bar">
+      <div class="status-pills">
+        <span id="status-dwell" class="status-pill">স্ক্যান গতি: ১.০ সে. (1000 ms)</span>
+        <span id="status-switch-label" class="status-pill">সেশন লেবেল: হাত (সেটিংস)</span>
+        <span id="status-tts" class="status-pill">ভয়েস: খুঁজছে…</span>
+        <button id="status-adaptive" class="status-pill status-pill--btn" type="button" tabindex="-1" title="অ্যাডাপটিভ গতি ও Baseline নিয়ন্ত্রণ খুলুন">অ্যাডাপটিভ গতি: বন্ধ (Baseline বাকি)</button>
+      </div>
+      <button id="btn-sim-switch" class="btn-switch-sim" type="button" title="মাউস দিয়ে সুইচ চাপ পরীক্ষা করুন (Space-এর সমান)">
+        সুইচ চাপুন (Space)
+      </button>
+    </footer>
+  </div>
+
+  <!-- Scannable Menu Overlay -->
+  <div id="overlay-menu" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Navigation Menu">
+    <div class="overlay-card">
+      <h2 class="overlay-title">মেনু (Menu) — এক সুইচ দিয়ে পাতা বাছাই করুন</h2>
+      <p class="overlay-desc">সারি ও আইটেম আলোকিত হলে সুইচ চাপুন।</p>
+      <div id="menu-rows" class="scan-rows"></div>
+    </div>
+  </div>
+
+  <!-- Scannable Clear-All Confirmation Overlay -->
+  <div id="overlay-confirm" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Clear confirmation">
+    <div class="overlay-card">
+      <h2 class="overlay-title">সব লেখা মুছে ফেলতে চান?</h2>
+      <p class="overlay-desc">নিরাপত্তার জন্য প্রথমে "না, ফিরে যান" বাটন দেওয়া আছে। মুছে ফেললেও "বাতিল (Undo)" দিয়ে ফেরানো যাবে।</p>
+      <div id="confirm-rows" class="scan-rows"></div>
+    </div>
+  </div>
+
+  <!-- Scannable Formatting Overlay -->
+  <div id="overlay-format" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Text formatting">
+    <div class="overlay-card">
+      <h2 class="overlay-title">লেখার ধরন / ফরম্যাট (Bold · Italic · Underline)</h2>
+      <p id="format-preview-line" class="overlay-desc">সক্রিয় স্টাইল পরবর্তী অক্ষর ও শব্দে যুক্ত হবে অথবা "শেষ শব্দে দিন" চাপুন।</p>
+      <div id="format-rows" class="scan-rows"></div>
+    </div>
+  </div>
+
+  <!-- Scannable Adaptive Speed & Baseline Overlay -->
+  <div id="overlay-adaptive" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Adaptive speed">
+    <div class="overlay-card">
+      <h2 class="overlay-title">অ্যাডাপটিভ স্ক্যান গতি ও Baseline</h2>
+      <p id="adaptive-overlay-desc" class="overlay-desc">শুরুতে এটি বন্ধ থাকে। আগে স্থির গতিতে (Baseline) ১০টি নির্বাচন মাপার পর এটি চালু করা যায়।</p>
+      <div id="adaptive-rows" class="scan-rows"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
