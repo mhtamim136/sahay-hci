@@ -168,10 +168,146 @@ export function buildWriteRecoveryRow(page = 1) {
     cmd("format_menu", "B I U ফরম্যাট", { role: "format", icon: "✎" }),
     cmd("export_pdf", "PDF", { role: "export", icon: "📄" }),
     cmd("export_docx", "Word (.docx)", { role: "export", icon: "📝" }),
-    cmd("adaptive_menu", "অ্যাডাপটিভ গতি", { role: "nav", icon: "⚡" }),
+    cmd("adaptive_menu", "অ্যাডাপটিভ", { role: "nav", icon: "⚡" }),
     cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
     cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
   ];
+}
+
+/**
+ * Plain alphabetical layout (Condition A in Section 7 Evaluation Plan).
+ * Uses the exact same 67 frozen inventory characters ordered alphabetically
+ * (vowels, consonants, vowel signs, conjuncts) for fair KLM & user-study comparison.
+ */
+export const PAGE_1_ALPHA_ROWS = [
+  // Row 1: Independent vowels (8)
+  [
+    key("অ", "অ", "vowel"),
+    key("আ", "আ", "vowel"),
+    key("ই", "ই", "vowel"),
+    key("ঈ", "ঈ", "vowel"),
+    key("উ", "উ", "vowel"),
+    key("ঊ", "ঊ", "vowel"),
+    key("এ", "এ", "vowel"),
+    key("ঐ", "ঐ", "vowel"),
+  ],
+  // Row 2: ও ঔ + ক-বর্গ + চ (8)
+  [
+    key("ও", "ও", "vowel"),
+    key("ঔ", "ঔ", "vowel"),
+    key("ক", "ক", "consonant"),
+    key("খ", "খ", "consonant"),
+    key("গ", "গ", "consonant"),
+    key("ঘ", "ঘ", "consonant"),
+    key("ঙ", "ঙ", "consonant"),
+    key("চ", "চ", "consonant"),
+  ],
+  // Row 3: ছ..ড (8)
+  [
+    key("ছ", "ছ", "consonant"),
+    key("জ", "জ", "consonant"),
+    key("ঝ", "ঝ", "consonant"),
+    key("ঞ", "ঞ", "consonant"),
+    key("ট", "ট", "consonant"),
+    key("ঠ", "ঠ", "consonant"),
+    key("ড", "ড", "consonant"),
+    key("ঢ", "ঢ", "consonant"),
+  ],
+  // Row 4: ণ..ফ (8)
+  [
+    key("ণ", "ণ", "consonant"),
+    key("ত", "ত", "consonant"),
+    key("থ", "থ", "consonant"),
+    key("দ", "দ", "consonant"),
+    key("ধ", "ধ", "consonant"),
+    key("ন", "ন", "consonant"),
+    key("প", "প", "consonant"),
+    key("ফ", "ফ", "consonant"),
+  ],
+  // Row 5: Commands (same 8 slots as frequency Page 1)
+  PAGE_1_ROWS[4],
+];
+
+export const PAGE_2_ALPHA_ROWS = [
+  // Row 1: ব..হ (8)
+  [
+    key("ব", "ব", "consonant"),
+    key("ভ", "ভ", "consonant"),
+    key("ম", "ম", "consonant"),
+    key("য", "য", "consonant"),
+    key("র", "র", "consonant"),
+    key("ল", "ল", "consonant"),
+    key("শ", "শ", "consonant"),
+    key("ষ", "ষ", "consonant"),
+  ],
+  // Row 2: স হ ড় য় ৎ + া ি ী (8)
+  [
+    key("স", "স", "consonant"),
+    key("হ", "হ", "consonant"),
+    key("ড়", "ড়", "consonant"),
+    key("য়", "য়", "consonant"),
+    key("ৎ", "ৎ", "consonant"),
+    key("\u09BE", "কা", "sign"),
+    key("\u09BF", "কি", "sign"),
+    key("\u09C0", "কী", "sign"),
+  ],
+  // Row 3: remaining signs & modifiers (8)
+  [
+    key("\u09C1", "কু", "sign"),
+    key("\u09C2", "কূ", "sign"),
+    key("\u09C3", "কৃ", "sign"),
+    key("\u09C7", "কে", "sign"),
+    key("\u09C8", "কৈ", "sign"),
+    key("\u09CB", "কো", "sign"),
+    key("\u09CC", "কৌ", "sign"),
+    key("\u09CD", "ক্", "hasanta"),
+  ],
+  // Row 4: ং ঃ ঁ + 5 conjuncts (8)
+  [
+    key("\u0982", "\u0982", "post_mark"),
+    key("\u0983", "\u0983", "post_mark"),
+    key("\u0981", "কঁ", "chandrabindu"),
+    key("ক্ষ", "ক্ষ", "conjunct"),
+    key("জ্ঞ", "জ্ঞ", "conjunct"),
+    key("ন্দ", "ন্দ", "conjunct"),
+    key("ন্ত", "ন্ত", "conjunct"),
+    key("স্ত", "স্ত", "conjunct"),
+  ],
+  // Row 5: Conjuncts + Back/Space/Delete/Speak/Danda
+  PAGE_2_ROWS[4],
+];
+
+/**
+ * Practice screen keyboard matrix supporting A (plain_alpha), B (frequency_only),
+ * and C (frequency_prediction).
+ */
+export function buildPracticeRows({ page = 1, suggestions = [], layoutMode = "frequency_prediction" } = {}) {
+  const isAlpha = layoutMode === "plain_alpha";
+  const useSug = layoutMode === "frequency_prediction";
+  const suggestionRow = useSug
+    ? (suggestions || []).slice(0, 5).map((word) => ({
+        kind: "suggestion",
+        word: nfc(word),
+        display: nfc(word),
+      }))
+    : [];
+  const bodyRows = isAlpha
+    ? (page === 2 ? PAGE_2_ALPHA_ROWS : PAGE_1_ALPHA_ROWS)
+    : (page === 2 ? PAGE_2_ROWS : PAGE_1_ROWS);
+
+  const practiceRow6 = [
+    cmd("practice_undo", "বাতিল", { role: "undo", icon: "↶" }),
+    cmd("practice_complete", "সম্পন্ন", { role: "speak", icon: "✓" }),
+    cmd("practice_next_sentence", "পরের বাক্য", { role: "action", icon: "⏭" }),
+    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "A সাধারণ" : layoutMode === "frequency_only" ? "B ফ্রিকোয়েন্সি" : "C +প্রেডিকশন"}`, {
+      role: "format",
+    }),
+    cmd("navigate", "ফিরুন", { target: "write", role: "page", icon: "↩" }),
+    cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+    cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+  ];
+
+  return [suggestionRow, ...bodyRows, practiceRow6];
 }
 
 /**
@@ -223,6 +359,113 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
       ),
       cmd("reset_dwell", "গতি ১.০ সে. রিসেট", { role: "undo", icon: "↺" }),
       cmd("close_overlay", "↩ ফিরে যান", { role: "page" }),
+    ],
+  ];
+}
+
+/**
+ * Phrase Board scan rows (Figure 4 layout: Row 0 = categories, Rows 1..k = 2-column phrase tiles,
+ * final row = Back / Menu / Pause).
+ */
+export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs") {
+  const catRow = categories.map((cat) => ({
+    kind: "cmd",
+    cmd: "phrase_category",
+    categoryId: cat.id,
+    display: cat.label,
+    role: cat.id === activeCategoryId ? "selected_cat" : "cat",
+  }));
+
+  const activeCat = categories.find((c) => c.id === activeCategoryId) || categories[0];
+  const phrases = activeCat ? activeCat.phrases : [];
+  const phraseRows = [];
+  for (let i = 0; i < phrases.length; i += 2) {
+    const pair = phrases.slice(i, i + 2).map((p) => ({
+      kind: "cmd",
+      cmd: "speak_phrase",
+      phraseId: p.id,
+      text: p.text,
+      audio: p.audio || "",
+      display: p.text,
+      role: "phrase",
+    }));
+    phraseRows.push(pair);
+  }
+
+  const navRow = [
+    cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
+    cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+    cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+  ];
+
+  return [catRow, ...phraseRows, navRow];
+}
+
+/**
+ * Settings page scan rows (every setting controllable with single switch;
+ * Caregiver Mode toggle intentionally stays pointer-only so single-switch users never trap themselves).
+ */
+export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voiceSummary }) {
+  const hlLabels = { amber: "সোনালি", cyan: "নীল", coral: "গোলাপি" };
+  const szLabels = { normal: "সাধারণ", thick: "পুরু", extra: "অতিরিক্ত পুরু" };
+  return [
+    // Row 0: Keyboard font family & size
+    [
+      cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "format", icon: "Aa" }),
+      cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "action" }),
+      cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "action" }),
+    ],
+    // Row 1: Typed text font family & size
+    [
+      cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "format", icon: "Aa" }),
+      cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "action" }),
+      cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "action" }),
+    ],
+    // Row 2: Scan speed & adaptive speed
+    [
+      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "speak", icon: "⚡" }),
+      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "undo", icon: "🐢" }),
+      cmd("start_baseline", "Baseline মাপুন", { role: "action", icon: "⏱" }),
+      cmd(
+        "toggle_adaptive",
+        adaptiveEnabled ? "অ্যাডাপটিভ: চালু" : hasBaseline ? "অ্যাডাপটিভ: বন্ধ" : "আগে Baseline মাপুন",
+        { role: adaptiveEnabled ? "speak" : "nav" }
+      ),
+    ],
+    // Row 3: Highlight colour, size, Hand/Foot label
+    [
+      cmd("cycle_hl_theme", `হাইলাইট রঙ: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "format" }),
+      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "format" }),
+      cmd(
+        "toggle_session_label",
+        `সুইচ লেবেল: ${settings.sessionLabel === "foot" ? "পা (Foot)" : "হাত (Hand)"}`,
+        { role: "action" }
+      ),
+    ],
+    // Row 4: Voice & Switch tester
+    [
+      cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "speak", icon: "🔊" }),
+      cmd("test_voice", "ভয়েস পরীক্ষা", { role: "speak" }),
+      cmd("test_switch", "সুইচ পরীক্ষা", { role: "export" }),
+    ],
+    // Row 5: Global navigation (leave Settings by its own scanned Back item, Section 6.1)
+    [
+      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
+      cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+    ],
+  ];
+}
+
+/**
+ * Help screen global navigation scan row.
+ */
+export function buildHelpRows() {
+  return [
+    [
+      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
+      cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
     ],
   ];
 }

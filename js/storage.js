@@ -141,3 +141,9 @@ export function sanitizeSettings(raw) {
     voiceURI: typeof raw.voiceURI === "string" ? raw.voiceURI : "",
   };
 }
+
+export function cycleOption(current, list) {
+  const idx = list.indexOf(current);
+  return list[(idx + 1) % list.length];
+}
+

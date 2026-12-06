@@ -1,18 +1,43 @@
 /**
- * Sahay main application controller (Phase 3).
+ * Sahay main application controller (Phase 4).
  * Connects global Space/Backspace listener, focus safety, Write scanner,
- * scannable Menu / Clear / Format / Adaptive overlays, Editor, offline Predictor,
- * TTS, Adaptive Speed, PDF & Word (.docx) exporters, and Logger.
+ * Phrase Board, Settings (live persistent fonts/sizes/highlights/voice),
+ * Help, scannable overlays, Editor, Predictor, TTS, Adaptive Speed, PDF/DOCX, and Logger.
  */
 
-import { loadSettings, saveSettings, HIGHLIGHT_THEMES } from "./storage.js";
+import {
+  loadSettings,
+  saveSettings,
+  cycleOption,
+  FONT_OPTIONS,
+  HIGHLIGHT_THEMES,
+} from "./storage.js";
 import {
   buildWriteRows,
   buildMenuRows,
   buildClearConfirmRows,
   buildFormatMenuRows,
   buildAdaptiveMenuRows,
+  buildPhraseBoardRows,
+  buildSettingsRows,
+  buildHelpRows,
+  buildPracticeRows,
 } from "./layout.js";
+import {
+  COVERAGE_20_SENTENCES,
+  predictKlmSentence,
+  computeTrialMetrics,
+  verifySentenceCoverage,
+} from "./evaluation.js";
+import { normalizeBangla } from "./bangla.js";
+import {
+  loadPhrases,
+  savePhrases,
+  resetDefaultPhrases,
+  addPhraseToCategory,
+  updatePhraseInCategory,
+  deletePhraseFromCategory,
+} from "./phrases.js";
 import { Editor } from "./editor.js";
 import { Logger } from "./logger.js";
 import { Scanner } from "./scanner.js";
@@ -33,8 +58,8 @@ let writePage = 1;
 let caregiverMode = false;
 let activeOverlay = null; // null | "menu" | "confirm" | "format" | "adaptive"
 let overlayScanner = null;
-let placeholderScanner = null;
-let placeholderGrid = { rowEls: [], cellEls: [] };
+let tabScanner = null;
+let tabGrid = { rowEls: [], cellEls: [] };
 let feedbackTimer = null;
 let flashTimer = null;
 
@@ -43,6 +68,24 @@ let currentSuggestions = [];
 let pendingGridRebuild = false;
 let pendingRow0Render = false;
 let pendingOverlayRows = null;
+let pendingTabRebuild = false;
+
+let phraseCategories = [];
+let activePhraseCatId = "needs";
+let switchTestCount = 0;
+
+// Practice / Evaluation state
+let practiceMode = "frequency_prediction"; // "plain_alpha" | "frequency_only" | "frequency_prediction"
+let practiceSentenceIdx = 0;
+let practicePage = 1;
+let practiceSuggestions = [];
+let practiceTrial = {
+  startedAt: null,
+  selectedItems: 0,
+  physicalPresses: 0,
+  correctedErrors: 0,
+  completed: false,
+};
 
 // DOM references
 const dom = {
@@ -91,6 +134,47 @@ const dom = {
   overlayAdaptive: document.getElementById("overlay-adaptive"),
   adaptiveRows: document.getElementById("adaptive-rows"),
   adaptiveOverlayDesc: document.getElementById("adaptive-overlay-desc"),
+  // Phrases DOM
+  phraseSpeakStatus: document.getElementById("phrase-speak-status"),
+  phraseCatCol: document.getElementById("phrase-cat-col"),
+  phraseTilesCol: document.getElementById("phrase-tiles-col"),
+  phraseNavRow: document.getElementById("phrase-nav-row"),
+  caregiverPhraseBox: document.getElementById("caregiver-phrase-box"),
+  inputNewPhrase: document.getElementById("input-new-phrase"),
+  btnAddPhrase: document.getElementById("btn-add-phrase"),
+  btnResetPhrases: document.getElementById("btn-reset-phrases"),
+  caregiverPhraseList: document.getElementById("caregiver-phrase-list"),
+  // Settings DOM
+  switchTestBadge: document.getElementById("switch-test-badge"),
+  lblKbdFontMeta: document.getElementById("lbl-kbd-font-meta"),
+  lblEditorFontMeta: document.getElementById("lbl-editor-font-meta"),
+  setKbdFont: document.getElementById("set-kbd-font"),
+  setKbdSize: document.getElementById("set-kbd-size"),
+  valKbdSize: document.getElementById("val-kbd-size"),
+  setEditorFont: document.getElementById("set-editor-font"),
+  setEditorSize: document.getElementById("set-editor-size"),
+  valEditorSize: document.getElementById("val-editor-size"),
+  setDwell: document.getElementById("set-dwell"),
+  valDwell: document.getElementById("val-dwell"),
+  setHlTheme: document.getElementById("set-hl-theme"),
+  setHlSize: document.getElementById("set-hl-size"),
+  setSessionLabel: document.getElementById("set-session-label"),
+  setVoice: document.getElementById("set-voice"),
+  settingsScanRows: document.getElementById("settings-scan-rows"),
+  // Help DOM
+  helpScanRows: document.getElementById("help-scan-rows"),
+  // Practice DOM
+  practiceModeSelect: document.getElementById("practice-mode-select"),
+  practiceSentenceSelect: document.getElementById("practice-sentence-select"),
+  btnPracticeReset: document.getElementById("btn-practice-reset"),
+  btnRunCoverage: document.getElementById("btn-run-coverage"),
+  practiceSentIdx: document.getElementById("practice-sent-idx"),
+  practiceTargetText: document.getElementById("practice-target-text"),
+  practiceTypedText: document.getElementById("practice-typed-text"),
+  practiceMetricsBar: document.getElementById("practice-metrics-bar"),
+  practiceResultBanner: document.getElementById("practice-result-banner"),
+  practiceResultText: document.getElementById("practice-result-text"),
+  practiceKeyboardRows: document.getElementById("practice-keyboard-rows"),
 };
 
 function updateTtsStatus(state) {
@@ -111,6 +195,7 @@ const tts = new BanglaTTS({
   preferredVoiceURI: settings.voiceURI,
   onStateChange: (state, meta) => {
     updateTtsStatus(state);
+    populateVoiceSelect();
     if (state === "error" && meta?.error) {
       showFeedback("স্পিচ প্লে করতে সমস্যা হয়েছে (ভয়েস অকার্যকর)।", true);
     }
@@ -159,6 +244,18 @@ const editor = new Editor({
   },
 });
 
+const practiceEditor = new Editor({
+  onSelectionUndone: (ids, via) => {
+    practiceTrial.correctedErrors += Math.max(1, ids.length);
+    logger.markSelectionUndone(ids);
+    logger.log("undo", {
+      dwellMs: tabScanner?.dwell ?? settings.dwellMs,
+      note: `practice_via=${via};ids=${ids.join(",")}`,
+    });
+    updateLogCount();
+  },
+});
+
 function applyVisualSettings(s) {
   const root = document.documentElement;
   const theme = HIGHLIGHT_THEMES[s.highlightTheme] || HIGHLIGHT_THEMES.amber;
@@ -178,6 +275,89 @@ function applyVisualSettings(s) {
   dom.statusDwell.textContent = `স্ক্যান গতি: ${(s.dwellMs / 1000).toFixed(2)} সে. (${s.dwellMs} ms)`;
   dom.statusSwitchLabel.textContent = `সেশন লেবেল: ${s.sessionLabel === "foot" ? "পা (সেটিংস)" : "হাত (সেটিংস)"}`;
   updateAdaptiveStatusLabel();
+  syncSettingsControls();
+}
+
+function updateSettings(patch, { rebuildScanGrid = true } = {}) {
+  settings = saveSettings({ ...settings, ...patch });
+  applyVisualSettings(settings);
+  logger.setSessionLabel(settings.sessionLabel);
+  tts.setPreferredVoiceURI(settings.voiceURI);
+  writeScanner?.setDwell(settings.dwellMs);
+  tabScanner?.setDwell(settings.dwellMs);
+  if (rebuildScanGrid && currentTab === "settings" && tabScanner && !pendingTabRebuild) {
+    const rows = buildSettingsRows({
+      settings,
+      adaptiveEnabled: adaptive.enabled,
+      hasBaseline: Boolean(settings.baseline),
+      voiceSummary: tts.getStatusSummary(),
+    });
+    tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+    tabScanner.setRows(rows);
+    if (!caregiverMode) tabScanner.start();
+  }
+}
+
+function populateFontSelects() {
+  if (!dom.setKbdFont || !dom.setEditorFont) return;
+  [dom.setKbdFont, dom.setEditorFont].forEach((sel) => {
+    if (sel.options.length > 0) return;
+    FONT_OPTIONS.forEach((f) => {
+      const opt = document.createElement("option");
+      opt.value = f.id;
+      opt.textContent = `${f.label} — ${f.desc}`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function populateVoiceSelect() {
+  if (!dom.setVoice) return;
+  const info = tts.getStatusSummary();
+  dom.setVoice.innerHTML = "";
+  if (info.banglaVoices.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "কোনো বাংলা ভয়েস পাওয়া যায়নি";
+    dom.setVoice.appendChild(opt);
+    return;
+  }
+  const autoOpt = document.createElement("option");
+  autoOpt.value = "";
+  autoOpt.textContent = "স্বয়ংক্রিয় (সেরা bn-BD / বাংলা ভয়েস)";
+  dom.setVoice.appendChild(autoOpt);
+
+  info.banglaVoices.forEach((v) => {
+    const opt = document.createElement("option");
+    opt.value = v.voiceURI;
+    opt.textContent = `${v.name} (${v.lang})`;
+    dom.setVoice.appendChild(opt);
+  });
+  dom.setVoice.value = settings.voiceURI || "";
+}
+
+function syncSettingsControls() {
+  populateFontSelects();
+  if (dom.lblKbdFontMeta) {
+    dom.lblKbdFontMeta.textContent = `${settings.kbdFont}, ${settings.kbdFontSize}px`;
+  }
+  if (dom.lblEditorFontMeta) {
+    dom.lblEditorFontMeta.textContent = `${settings.editorFont}, ${settings.editorFontSize}px`;
+  }
+  if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
+  if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
+  if (dom.valKbdSize) dom.valKbdSize.textContent = String(settings.kbdFontSize);
+  if (dom.setEditorFont) dom.setEditorFont.value = settings.editorFont;
+  if (dom.setEditorSize) dom.setEditorSize.value = String(settings.editorFontSize);
+  if (dom.valEditorSize) dom.valEditorSize.textContent = String(settings.editorFontSize);
+  if (dom.setDwell) dom.setDwell.value = String(settings.dwellMs);
+  if (dom.valDwell) dom.valDwell.textContent = String(settings.dwellMs);
+  if (dom.setHlTheme) dom.setHlTheme.value = settings.highlightTheme;
+  if (dom.setHlSize) dom.setHlSize.value = settings.highlightSize;
+  if (dom.setSessionLabel) dom.setSessionLabel.value = settings.sessionLabel;
+  if (dom.setVoice && dom.setVoice.options.length > 0) {
+    dom.setVoice.value = settings.voiceURI || "";
+  }
 }
 
 function updateAdaptiveStatusLabel() {
@@ -270,7 +450,7 @@ function createKeyButton(item) {
   return btn;
 }
 
-function renderGrid(container, rows, { isWrite = false, isOverlay = false } = {}) {
+function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowClass = "" } = {}) {
   container.innerHTML = "";
   const rowEls = [];
   const cellEls = [];
@@ -278,6 +458,7 @@ function renderGrid(container, rows, { isWrite = false, isOverlay = false } = {}
   rows.forEach((row, rIdx) => {
     const rowEl = document.createElement("div");
     rowEl.className = isOverlay ? "overlay-scan-row" : "scan-row";
+    if (rowClass) rowEl.classList.add(rowClass);
 
     if (isWrite && rIdx === 0) {
       rowEl.classList.add("scan-row--suggestion");
@@ -309,6 +490,117 @@ function renderGrid(container, rows, { isWrite = false, isOverlay = false } = {}
   return { rowEls, cellEls };
 }
 
+function renderPhraseBoardDOM() {
+  const rows = buildPhraseBoardRows(phraseCategories, activePhraseCatId);
+  dom.phraseCatCol.innerHTML = "";
+  dom.phraseTilesCol.innerHTML = "";
+  dom.phraseNavRow.innerHTML = "";
+
+  const rowEls = [];
+  const cellEls = [];
+
+  // Row 0: Categories column (left)
+  const catRow = rows[0] || [];
+  const catCells = catRow.map((item, cIdx) => {
+    const btn = createKeyButton(item);
+    btn.addEventListener("click", () => {
+      if (!caregiverMode) return;
+      handleSelectItem(item, { row: 0, col: cIdx, selectionId: null, fromCaregiverClick: true });
+    });
+    dom.phraseCatCol.appendChild(btn);
+    return btn;
+  });
+  rowEls.push(dom.phraseCatCol);
+  cellEls.push(catCells);
+
+  // Rows 1..k: 2-column phrase rows (right)
+  const navIdx = rows.length - 1;
+  for (let rIdx = 1; rIdx < navIdx; rIdx++) {
+    const pRowEl = document.createElement("div");
+    pRowEl.className = "scan-row scan-row--phrases";
+    const pCells = rows[rIdx].map((item, cIdx) => {
+      const btn = createKeyButton(item);
+      btn.addEventListener("click", () => {
+        if (!caregiverMode) return;
+        handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
+      });
+      pRowEl.appendChild(btn);
+      return btn;
+    });
+    dom.phraseTilesCol.appendChild(pRowEl);
+    rowEls.push(pRowEl);
+    cellEls.push(pCells);
+  }
+
+  // Final row: Back / Menu / Pause
+  const navRow = rows[navIdx] || [];
+  const navCells = navRow.map((item, cIdx) => {
+    const btn = createKeyButton(item);
+    btn.addEventListener("click", () => {
+      if (!caregiverMode) return;
+      handleSelectItem(item, { row: navIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
+    });
+    dom.phraseNavRow.appendChild(btn);
+    return btn;
+  });
+  rowEls.push(dom.phraseNavRow);
+  cellEls.push(navCells);
+
+  renderCaregiverPhraseEditor();
+  return { rows, grid: { rowEls, cellEls } };
+}
+
+function renderCaregiverPhraseEditor() {
+  if (!dom.caregiverPhraseBox) return;
+  dom.caregiverPhraseBox.classList.toggle("is-hidden", !caregiverMode);
+  if (!caregiverMode) return;
+
+  const activeCat = phraseCategories.find((c) => c.id === activePhraseCatId) || phraseCategories[0];
+  dom.caregiverPhraseList.innerHTML = "";
+  if (!activeCat) return;
+
+  activeCat.phrases.forEach((p) => {
+    const item = document.createElement("div");
+    item.className = "cg-phrase-item";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "cg-input";
+    input.value = p.text;
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "btn-utility";
+    saveBtn.textContent = "সংরক্ষণ";
+    saveBtn.addEventListener("click", () => {
+      const next = input.value.trim();
+      if (!next) return;
+      phraseCategories = savePhrases(
+        updatePhraseInCategory(phraseCategories, activeCat.id, p.id, next)
+      );
+      const built = renderPhraseBoardDOM();
+      tabGrid = built.grid;
+      tabScanner?.setRows(built.rows);
+      showFeedback(`বাক্য সংরক্ষিত হয়েছে: "${next}"`);
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-utility";
+    delBtn.textContent = "মুছুন";
+    delBtn.addEventListener("click", () => {
+      phraseCategories = savePhrases(
+        deletePhraseFromCategory(phraseCategories, activeCat.id, p.id)
+      );
+      const built = renderPhraseBoardDOM();
+      tabGrid = built.grid;
+      tabScanner?.setRows(built.rows);
+    });
+
+    item.append(input, saveBtn, delBtn);
+    dom.caregiverPhraseList.appendChild(item);
+  });
+}
+
 function createScannerUI(getDomGrid, stateTextEl = null) {
   let activeRow = -1;
   let activeCell = null;
@@ -329,6 +621,7 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const { rowEls } = getDomGrid();
       if (rowEls[r]) {
         rowEls[r].classList.add("scan-row-active");
+        rowEls[r].scrollIntoView?.({ block: "nearest" });
         activeRow = r;
       }
       if (stateTextEl) {
@@ -344,6 +637,7 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const cell = cellEls[r]?.[c];
       if (cell) {
         cell.classList.add("scan-cell-active");
+        cell.scrollIntoView?.({ block: "nearest" });
         activeCell = [r, c];
       }
       if (stateTextEl) {
@@ -537,13 +831,209 @@ function recordTypingSelectionForAdaptive(kind, meta) {
   }
 }
 
+function getCurrentTargetSentence() {
+  return COVERAGE_20_SENTENCES[practiceSentenceIdx]?.text || "আমি পানি খাবো।";
+}
+
+function populatePracticeControls() {
+  if (dom.practiceSentenceSelect && dom.practiceSentenceSelect.options.length === 0) {
+    COVERAGE_20_SENTENCES.forEach((s, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = `${idx + 1}. [${s.category}] ${s.text}`;
+      dom.practiceSentenceSelect.appendChild(opt);
+    });
+  }
+  if (dom.practiceSentenceSelect) dom.practiceSentenceSelect.value = String(practiceSentenceIdx);
+  if (dom.practiceModeSelect) dom.practiceModeSelect.value = practiceMode;
+}
+
+function resetPracticeTrial({ hideBanner = true } = {}) {
+  practiceEditor.chars = [];
+  practiceEditor.undoStack = [];
+  practiceEditor.version = 0;
+  practicePage = 1;
+  practiceTrial = {
+    startedAt: null,
+    selectedItems: 0,
+    physicalPresses: 0,
+    correctedErrors: 0,
+    completed: false,
+  };
+  if (hideBanner && dom.practiceResultBanner) {
+    dom.practiceResultBanner.classList.add("is-hidden");
+  }
+  logger.setLayoutMode(practiceMode);
+  logger.setTargetSentence(getCurrentTargetSentence());
+  refreshPracticeSuggestions({ immediateRow0: false });
+  renderPracticeDisplay();
+}
+
+function getPracticeKlmCache() {
+  const target = getCurrentTargetSentence();
+  const est = predictKlmSentence({
+    sentence: target,
+    layoutMode: practiceMode,
+    words: lexicon.words,
+    bigram: lexicon.bigram,
+    dwellMs: settings.dwellMs,
+  });
+  const plainEst = predictKlmSentence({
+    sentence: target,
+    layoutMode: "plain_alpha",
+    words: lexicon.words,
+    bigram: lexicon.bigram,
+    dwellMs: settings.dwellMs,
+  });
+  return { est, plainEst };
+}
+
+function renderPracticeDisplay() {
+  if (!dom.practiceTargetText || !dom.practiceTypedText) return;
+  const target = getCurrentTargetSentence();
+  const typed = practiceEditor.getPlainText();
+  const normTarget = normalizeBangla(target);
+  const normTyped = normalizeBangla(typed);
+
+  let matchLen = 0;
+  while (matchLen < normTarget.length && matchLen < normTyped.length && normTarget[matchLen] === normTyped[matchLen]) {
+    matchLen++;
+  }
+
+  dom.practiceSentIdx.textContent = `${practiceSentenceIdx + 1}/${COVERAGE_20_SENTENCES.length}`;
+  dom.practiceTargetText.innerHTML = "";
+  const okSpan = document.createElement("span");
+  okSpan.className = "practice-match-ok";
+  okSpan.textContent = normTarget.slice(0, matchLen);
+  const restSpan = document.createElement("span");
+  restSpan.className = "practice-match-rest";
+  restSpan.textContent = normTarget.slice(matchLen);
+  dom.practiceTargetText.append(okSpan, restSpan);
+
+  dom.practiceTypedText.textContent = typed;
+
+  const elapsedMs = practiceTrial.startedAt ? Date.now() - practiceTrial.startedAt : 0;
+  const { est, plainEst } = getPracticeKlmCache();
+  const m = computeTrialMetrics({
+    target,
+    typed,
+    elapsedMs,
+    selectedItems: practiceTrial.selectedItems,
+    physicalPresses: practiceTrial.physicalPresses,
+    correctedErrors: practiceTrial.correctedErrors,
+    plainBaselinePresses: plainEst.estimatedPresses,
+  });
+
+  dom.practiceMetricsBar.innerHTML = [
+    `<span class="practice-metric-pill">KLM অনুমান: ${(est.estimatedMs / 1000).toFixed(1)}s (${est.estimatedPresses} চাপ)</span>`,
+    `<span class="practice-metric-pill">মাপা সময়: ${m.elapsedSec}s</span>`,
+    `<span class="practice-metric-pill">CPM: ${m.cpm}</span>`,
+    `<span class="practice-metric-pill">নির্বাচন: ${m.selectedItems} · চাপ: ${m.physicalPresses}</span>`,
+    `<span class="practice-metric-pill">সংশোধিত ভুল: ${m.correctedErrors}</span>`,
+    `<span class="practice-metric-pill">Text Savings: ${m.textSelectionSavingsPct}%</span>`,
+    `<span class="practice-metric-pill">Switch Savings (vs A): ${m.switchActivationSavingsPct}%</span>`,
+  ].join("");
+}
+
+function refreshPracticeSuggestions({ immediateRow0 = false } = {}) {
+  practiceSuggestions =
+    practiceMode === "frequency_prediction"
+      ? suggestLocal(
+          practiceEditor.getPrefix(),
+          practiceEditor.getPrevWord(),
+          lexicon.words,
+          lexicon.bigram,
+          5
+        )
+      : [];
+  const nextRows = buildPracticeRows({
+    page: practicePage,
+    suggestions: practiceSuggestions,
+    layoutMode: practiceMode,
+  });
+  if (currentTab === "practice" && tabScanner) {
+    tabScanner.setRows(nextRows);
+  }
+  if (immediateRow0 && currentTab === "practice" && tabGrid.rowEls[0]) {
+    const rowEl = tabGrid.rowEls[0];
+    const sugRow = nextRows[0];
+    rowEl.innerHTML = "";
+    rowEl.classList.remove("is-empty-placeholder", "scan-row-active");
+    if (sugRow.length === 0) {
+      rowEl.classList.add("is-empty-placeholder");
+      rowEl.textContent =
+        practiceMode === "frequency_prediction"
+          ? "এই অংশের জন্য শব্দ পরামর্শ নেই"
+          : "এই মূল্যায়ন মোডে শব্দ পরামর্শ বন্ধ (A/B তুলনা)";
+      tabGrid.cellEls[0] = [];
+    } else {
+      const cells = [];
+      sugRow.forEach((item, cIdx) => {
+        const btn = createKeyButton(item);
+        btn.addEventListener("click", () => {
+          if (!caregiverMode) return;
+          handleSelectItem(item, { row: 0, col: cIdx, selectionId: null, fromCaregiverClick: true });
+        });
+        rowEl.appendChild(btn);
+        cells.push(btn);
+      });
+      tabGrid.cellEls[0] = cells;
+    }
+  }
+}
+
+function completePracticeTrial() {
+  if (practiceTrial.completed) return;
+  practiceTrial.completed = true;
+  const target = getCurrentTargetSentence();
+  const typed = practiceEditor.getPlainText();
+  const elapsedMs = practiceTrial.startedAt ? Date.now() - practiceTrial.startedAt : 1000;
+  const { est, plainEst } = getPracticeKlmCache();
+  const m = computeTrialMetrics({
+    target,
+    typed,
+    elapsedMs,
+    selectedItems: practiceTrial.selectedItems,
+    physicalPresses: practiceTrial.physicalPresses,
+    correctedErrors: practiceTrial.correctedErrors,
+    plainBaselinePresses: plainEst.estimatedPresses,
+  });
+
+  logger.log("trial_completed", {
+    dwellMs: tabScanner?.dwell ?? settings.dwellMs,
+    targetSentence: target,
+    layoutMode: practiceMode,
+    elapsedMs,
+    note: `klmMs=${est.estimatedMs};cpm=${m.cpm};sel=${m.selectedItems};press=${m.physicalPresses};corrErr=${m.correctedErrors};uncorrErr=${m.uncorrectedErrors};textSav=${m.textSelectionSavingsPct}%;switchSav=${m.switchActivationSavingsPct}%`,
+  });
+  updateLogCount();
+  renderPracticeDisplay();
+
+  if (dom.practiceResultBanner && dom.practiceResultText) {
+    dom.practiceResultText.textContent =
+      `✓ ট্রায়াল সম্পন্ন! মাপা সময় ${m.elapsedSec}s (KLM ${(est.estimatedMs / 1000).toFixed(1)}s) · ` +
+      `CPM: ${m.cpm} · ভুল (সংশোধিত/অসংশোধিত): ${m.correctedErrors}/${m.uncorrectedErrors} · ` +
+      `Text-Selection Savings: ${m.textSelectionSavingsPct}% · Switch-Activation Savings (vs A): ${m.switchActivationSavingsPct}%`;
+    dom.practiceResultBanner.classList.remove("is-hidden");
+  }
+}
+
 function handleSelectItem(item, meta) {
   updateLogCount();
+  const inPractice = currentTab === "practice" && !activeOverlay;
+  const targetEd = inPractice ? practiceEditor : editor;
 
   if (item.kind === "char") {
-    const res = editor.insertChar(item.output, item.charType, meta.selectionId);
+    const res = targetEd.insertChar(item.output, item.charType, meta.selectionId);
     if (!res.ok) {
       showFeedback(res.reasonBn, true);
+    } else if (inPractice) {
+      practiceTrial.selectedItems++;
+      renderPracticeDisplay();
+      refreshPracticeSuggestions({ immediateRow0: true });
+      if (normalizeBangla(practiceEditor.getPlainText().trim()) === normalizeBangla(getCurrentTargetSentence().trim())) {
+        completePracticeTrial();
+      }
     } else {
       renderEditor();
       refreshSuggestions({ immediateRow0: true });
@@ -553,32 +1043,57 @@ function handleSelectItem(item, meta) {
   }
 
   if (item.kind === "suggestion") {
-    editor.acceptSuggestion(item.word, meta.selectionId);
-    renderEditor();
-    refreshSuggestions({ immediateRow0: true });
-    recordTypingSelectionForAdaptive("suggestion", meta);
+    targetEd.acceptSuggestion(item.word, meta.selectionId);
+    if (inPractice) {
+      practiceTrial.selectedItems++;
+      renderPracticeDisplay();
+      refreshPracticeSuggestions({ immediateRow0: true });
+      if (normalizeBangla(practiceEditor.getPlainText().trim()) === normalizeBangla(getCurrentTargetSentence().trim())) {
+        completePracticeTrial();
+      }
+    } else {
+      renderEditor();
+      refreshSuggestions({ immediateRow0: true });
+      recordTypingSelectionForAdaptive("suggestion", meta);
+    }
     return "continue";
   }
 
   // Command handling
   switch (item.cmd) {
     case "space":
-      editor.insertSpace(meta.selectionId);
-      renderEditor();
-      refreshSuggestions({ immediateRow0: true });
-      recordTypingSelectionForAdaptive("space", meta);
+      targetEd.insertSpace(meta.selectionId);
+      if (inPractice) {
+        practiceTrial.selectedItems++;
+        renderPracticeDisplay();
+        refreshPracticeSuggestions({ immediateRow0: true });
+      } else {
+        renderEditor();
+        refreshSuggestions({ immediateRow0: true });
+        recordTypingSelectionForAdaptive("space", meta);
+      }
       return "continue";
 
     case "backspace":
-      editor.backspace();
-      renderEditor();
-      refreshSuggestions({ immediateRow0: true });
+      targetEd.backspace();
+      if (inPractice) {
+        renderPracticeDisplay();
+        refreshPracticeSuggestions({ immediateRow0: true });
+      } else {
+        renderEditor();
+        refreshSuggestions({ immediateRow0: true });
+      }
       return "continue";
 
-    case "undo": {
-      const res = editor.undo();
+    case "undo":
+    case "practice_undo": {
+      const res = targetEd.undo();
       if (!res.ok) {
         showFeedback("পূর্বাবস্থায় ফেরার মতো কিছু নেই।", false);
+      } else if (inPractice) {
+        renderPracticeDisplay();
+        refreshPracticeSuggestions({ immediateRow0: true });
+        showFeedback("আগের অবস্থায় ফিরে এসেছে (Undo)।");
       } else {
         renderEditor();
         refreshSuggestions({ immediateRow0: true });
@@ -588,27 +1103,53 @@ function handleSelectItem(item, meta) {
     }
 
     case "page2":
-      writePage = 2;
-      if (meta.fromCaregiverClick) {
-        rebuildWriteKeyboard({ restart: false });
+      if (inPractice) {
+        practicePage = 2;
+        if (meta.fromCaregiverClick) {
+          const rows = buildActiveTabView("practice");
+          tabScanner?.setRows(rows);
+        } else {
+          pendingTabRebuild = true;
+          tabScanner?.setRows(
+            buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+          );
+        }
       } else {
-        pendingGridRebuild = true;
-        writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+        writePage = 2;
+        if (meta.fromCaregiverClick) {
+          rebuildWriteKeyboard({ restart: false });
+        } else {
+          pendingGridRebuild = true;
+          writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+        }
       }
       return "continue";
 
     case "page1":
-      writePage = 1;
-      if (meta.fromCaregiverClick) {
-        rebuildWriteKeyboard({ restart: false });
+      if (inPractice) {
+        practicePage = 1;
+        if (meta.fromCaregiverClick) {
+          const rows = buildActiveTabView("practice");
+          tabScanner?.setRows(rows);
+        } else {
+          pendingTabRebuild = true;
+          tabScanner?.setRows(
+            buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+          );
+        }
       } else {
-        pendingGridRebuild = true;
-        writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+        writePage = 1;
+        if (meta.fromCaregiverClick) {
+          rebuildWriteKeyboard({ restart: false });
+        } else {
+          pendingGridRebuild = true;
+          writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+        }
       }
       return "continue";
 
     case "speak": {
-      const text = editor.getPlainText();
+      const text = targetEd.getPlainText();
       const res = tts.speak(text);
       if (!res.ok) {
         showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
@@ -617,6 +1158,45 @@ function handleSelectItem(item, meta) {
       }
       return "continue";
     }
+
+    case "practice_complete":
+      completePracticeTrial();
+      return "continue";
+
+    case "practice_next_sentence":
+      practiceSentenceIdx = (practiceSentenceIdx + 1) % COVERAGE_20_SENTENCES.length;
+      populatePracticeControls();
+      resetPracticeTrial();
+      if (meta.fromCaregiverClick) {
+        const rows = buildActiveTabView("practice");
+        tabScanner?.setRows(rows);
+      } else {
+        pendingTabRebuild = true;
+        tabScanner?.setRows(
+          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+        );
+      }
+      return "continue";
+
+    case "practice_cycle_mode":
+      practiceMode = cycleOption(practiceMode, [
+        "plain_alpha",
+        "frequency_only",
+        "frequency_prediction",
+      ]);
+      populatePracticeControls();
+      resetPracticeTrial();
+      if (meta.fromCaregiverClick) {
+        const rows = buildActiveTabView("practice");
+        tabScanner?.setRows(rows);
+      } else {
+        pendingTabRebuild = true;
+        tabScanner?.setRows(
+          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+        );
+      }
+      showFeedback(`পরীক্ষার মোড পরিবর্তন: ${practiceMode}`);
+      return "continue";
 
     case "format_menu":
       openOverlay("format");
@@ -683,8 +1263,13 @@ function handleSelectItem(item, meta) {
       adaptive.startCalibration();
       settings = saveSettings({ ...settings, adaptiveEnabled: false });
       updateAdaptiveStatusLabel();
-      closeOverlay({ resumeWrite: true });
-      showFeedback("⏱ Baseline মাপা শুরু হয়েছে — স্থির গতিতে ১০টি অক্ষর বা শব্দ নির্বাচন করুন।");
+      if (activeOverlay) {
+        closeOverlay({ resumeWrite: false });
+        switchTab("write");
+      } else {
+        switchTab("write");
+      }
+      showFeedback("⏱ Baseline মাপা শুরু হয়েছে — লিখুন পাতায় স্থির গতিতে ১০টি অক্ষর বা শব্দ নির্বাচন করুন।");
       return "navigate";
 
     case "toggle_adaptive": {
@@ -696,19 +1281,146 @@ function handleSelectItem(item, meta) {
       settings = saveSettings({ ...settings, adaptiveEnabled: nextOn });
       applyVisualSettings(settings);
       updateAdaptiveOverlaySummary();
-      const rows = buildAdaptiveMenuRows({
-        hasBaseline: Boolean(settings.baseline),
-        enabled: adaptive.enabled,
-        calibrating: adaptive.calibrating,
-      });
-      if (meta.fromCaregiverClick) {
-        overlayGrid = renderGrid(dom.adaptiveRows, rows, { isOverlay: true });
-        overlayScanner?.setRows(rows);
-      } else {
-        pendingOverlayRows = { kind: "adaptive", rows };
-        overlayScanner?.setRows(rows);
+      if (activeOverlay === "adaptive") {
+        const rows = buildAdaptiveMenuRows({
+          hasBaseline: Boolean(settings.baseline),
+          enabled: adaptive.enabled,
+          calibrating: adaptive.calibrating,
+        });
+        if (meta.fromCaregiverClick) {
+          overlayGrid = renderGrid(dom.adaptiveRows, rows, { isOverlay: true });
+          overlayScanner?.setRows(rows);
+        } else {
+          pendingOverlayRows = { kind: "adaptive", rows };
+          overlayScanner?.setRows(rows);
+        }
+      } else if (currentTab === "settings") {
+        const rows = buildSettingsRows({
+          settings,
+          adaptiveEnabled: adaptive.enabled,
+          hasBaseline: Boolean(settings.baseline),
+          voiceSummary: tts.getStatusSummary(),
+        });
+        if (meta.fromCaregiverClick) {
+          tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+          tabScanner?.setRows(rows);
+        } else {
+          pendingTabRebuild = true;
+          tabScanner?.setRows(rows);
+        }
       }
       showFeedback(nextOn ? "⚡ অ্যাডাপটিভ গতি চালু হয়েছে।" : "অ্যাডাপটিভ গতি বন্ধ করা হয়েছে।");
+      return "continue";
+    }
+
+    case "phrase_category": {
+      activePhraseCatId = item.categoryId;
+      if (meta.fromCaregiverClick) {
+        const built = renderPhraseBoardDOM();
+        tabGrid = built.grid;
+        tabScanner?.setRows(built.rows);
+      } else {
+        pendingTabRebuild = true;
+        tabScanner?.setRows(buildPhraseBoardRows(phraseCategories, activePhraseCatId));
+      }
+      return "continue";
+    }
+
+    case "speak_phrase": {
+      dom.phraseSpeakStatus.textContent = `🔊 "${item.text}"`;
+      tts.playPhraseAudio(item.audio, item.text).then((res) => {
+        if (res && !res.ok) {
+          showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
+        } else {
+          showFeedback(`🔊 বলা হচ্ছে: "${item.text}"`);
+        }
+      });
+      return "continue";
+    }
+
+    case "cycle_kbd_font":
+    case "kbd_size_down":
+    case "kbd_size_up":
+    case "cycle_editor_font":
+    case "editor_size_down":
+    case "editor_size_up":
+    case "dwell_faster":
+    case "dwell_slower":
+    case "cycle_hl_theme":
+    case "cycle_hl_size":
+    case "toggle_session_label":
+    case "cycle_voice": {
+      const fontIds = FONT_OPTIONS.map((f) => f.id);
+      const opts = { rebuildScanGrid: false };
+      if (item.cmd === "cycle_kbd_font") {
+        updateSettings({ kbdFont: cycleOption(settings.kbdFont, fontIds) }, opts);
+      } else if (item.cmd === "kbd_size_down") {
+        updateSettings({ kbdFontSize: Math.max(18, settings.kbdFontSize - 2) }, opts);
+      } else if (item.cmd === "kbd_size_up") {
+        updateSettings({ kbdFontSize: Math.min(44, settings.kbdFontSize + 2) }, opts);
+      } else if (item.cmd === "cycle_editor_font") {
+        updateSettings({ editorFont: cycleOption(settings.editorFont, fontIds) }, opts);
+      } else if (item.cmd === "editor_size_down") {
+        updateSettings({ editorFontSize: Math.max(18, settings.editorFontSize - 2) }, opts);
+      } else if (item.cmd === "editor_size_up") {
+        updateSettings({ editorFontSize: Math.min(48, settings.editorFontSize + 2) }, opts);
+      } else if (item.cmd === "dwell_faster") {
+        const nextDwell = Math.max(500, settings.dwellMs - 200);
+        logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
+        updateSettings({ dwellMs: nextDwell }, opts);
+      } else if (item.cmd === "dwell_slower") {
+        const nextDwell = Math.min(3000, settings.dwellMs + 200);
+        logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
+        updateSettings({ dwellMs: nextDwell }, opts);
+      } else if (item.cmd === "cycle_hl_theme") {
+        updateSettings({ highlightTheme: cycleOption(settings.highlightTheme, Object.keys(HIGHLIGHT_THEMES)) }, opts);
+      } else if (item.cmd === "cycle_hl_size") {
+        updateSettings({ highlightSize: cycleOption(settings.highlightSize, ["normal", "thick", "extra"]) }, opts);
+      } else if (item.cmd === "toggle_session_label") {
+        updateSettings({ sessionLabel: settings.sessionLabel === "hand" ? "foot" : "hand" }, opts);
+      } else if (item.cmd === "cycle_voice") {
+        const voices = tts.getStatusSummary().banglaVoices;
+        if (voices.length === 0) {
+          showFeedback("এই ডিভাইসে কোনো বাংলা ভয়েস ইনস্টল করা নেই।", true);
+        } else {
+          const uris = ["", ...voices.map((v) => v.voiceURI)];
+          updateSettings({ voiceURI: cycleOption(settings.voiceURI || "", uris) }, opts);
+        }
+      }
+      if (currentTab === "settings") {
+        const rows = buildSettingsRows({
+          settings,
+          adaptiveEnabled: adaptive.enabled,
+          hasBaseline: Boolean(settings.baseline),
+          voiceSummary: tts.getStatusSummary(),
+        });
+        if (meta.fromCaregiverClick) {
+          tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+          tabScanner?.setRows(rows);
+        } else {
+          pendingTabRebuild = true;
+          tabScanner?.setRows(rows);
+        }
+      }
+      return "continue";
+    }
+
+    case "test_voice": {
+      const res = tts.speak("সহায় বাংলা যোগাযোগ সহায়ক পরীক্ষা");
+      if (!res.ok) {
+        showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
+      } else {
+        showFeedback("🔊 বাংলা ভয়েস পরীক্ষা চলছে…");
+      }
+      return "continue";
+    }
+
+    case "test_switch": {
+      switchTestCount++;
+      if (dom.switchTestBadge) {
+        dom.switchTestBadge.textContent = `সুইচ পরীক্ষা: ${switchTestCount} বার ✓`;
+      }
+      showFeedback(`✅ সুইচ কাজ করছে! (${switchTestCount} বার পরীক্ষিত)`);
       return "continue";
     }
 
@@ -861,9 +1573,65 @@ function closeOverlay({ resumeWrite = true } = {}) {
 
   if (resumeWrite && currentTab === "write" && !caregiverMode) {
     writeScanner.start();
-  } else if (currentTab !== "write" && placeholderScanner && !caregiverMode) {
-    placeholderScanner.start();
+  } else if (currentTab !== "write" && tabScanner && !caregiverMode) {
+    tabScanner.start();
   }
+}
+
+function buildActiveTabView(tabId) {
+  let rows = [];
+  if (tabId === "phrases") {
+    const built = renderPhraseBoardDOM();
+    tabGrid = built.grid;
+    rows = built.rows;
+  } else if (tabId === "settings") {
+    syncSettingsControls();
+    populateVoiceSelect();
+    rows = buildSettingsRows({
+      settings,
+      adaptiveEnabled: adaptive.enabled,
+      hasBaseline: Boolean(settings.baseline),
+      voiceSummary: tts.getStatusSummary(),
+    });
+    tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+  } else if (tabId === "help") {
+    rows = buildHelpRows();
+    tabGrid = renderGrid(dom.helpScanRows, rows, { rowClass: "scan-row--recovery" });
+  } else if (tabId === "practice") {
+    populatePracticeControls();
+    practiceSuggestions =
+      practiceMode === "frequency_prediction"
+        ? suggestLocal(
+            practiceEditor.getPrefix(),
+            practiceEditor.getPrevWord(),
+            lexicon.words,
+            lexicon.bigram,
+            5
+          )
+        : [];
+    rows = buildPracticeRows({
+      page: practicePage,
+      suggestions: practiceSuggestions,
+      layoutMode: practiceMode,
+    });
+    tabGrid = renderGrid(dom.practiceKeyboardRows, rows, { isWrite: true });
+    if (tabGrid.rowEls[0] && rows[0].length === 0) {
+      tabGrid.rowEls[0].textContent =
+        practiceMode === "frequency_prediction"
+          ? "এই অংশের জন্য শব্দ পরামর্শ নেই"
+          : "এই মূল্যায়ন মোডে শব্দ পরামর্শ বন্ধ (A/B তুলনা)";
+    }
+    renderPracticeDisplay();
+  } else {
+    const viewEl = dom.views[tabId];
+    const backBtn = viewEl?.querySelector(".js-back-to-write");
+    if (backBtn) {
+      tabGrid = { rowEls: [backBtn.parentElement], cellEls: [[backBtn]] };
+      rows = [[{ kind: "cmd", cmd: "navigate", target: "write", display: "লিখুন পাতায় ফিরুন" }]];
+    }
+  }
+  pendingTabRebuild = false;
+  return rows;
 }
 
 function switchTab(tabId) {
@@ -875,33 +1643,46 @@ function switchTab(tabId) {
     el.classList.toggle("is-active", id === tabId);
   });
 
-  if (placeholderScanner) {
-    placeholderScanner.destroy();
-    placeholderScanner = null;
+  if (tabScanner) {
+    tabScanner.destroy();
+    tabScanner = null;
   }
+  pendingTabRebuild = false;
 
-  if (tabId === "write" && !caregiverMode && !activeOverlay) {
-    writeScanner.start();
+  if (tabId === "write") {
+    logger.setLayoutMode("frequency_prediction");
+    logger.setTargetSentence("");
+    if (!caregiverMode && !activeOverlay) {
+      writeScanner.start();
+    }
   } else {
+    if (tabId === "practice") {
+      logger.setLayoutMode(practiceMode);
+      logger.setTargetSentence(getCurrentTargetSentence());
+    } else {
+      logger.setTargetSentence("");
+    }
     writeScanner.stop();
     dom.bannerPaused.classList.add("is-hidden");
     dom.bannerAsleep.classList.add("is-hidden");
-    if (tabId !== "write") {
-      const viewEl = dom.views[tabId];
-      const backBtn = viewEl?.querySelector(".js-back-to-write");
-      if (backBtn) {
-        placeholderGrid = { rowEls: [backBtn.parentElement], cellEls: [[backBtn]] };
-        const phRows = [[{ kind: "cmd", cmd: "navigate", target: "write", display: "লিখুন পাতায় ফিরুন" }]];
-        placeholderScanner = new Scanner({
-          rows: phRows,
-          ui: createScannerUI(() => placeholderGrid),
-          onSelect: handleSelectItem,
-          dwell: settings.dwellMs,
-          settleMs: 0,
-          logger,
-        });
-        if (!caregiverMode) placeholderScanner.start();
-      }
+
+    const rows = buildActiveTabView(tabId);
+    if (rows.length > 0) {
+      tabScanner = new Scanner({
+        rows,
+        ui: createScannerUI(() => tabGrid),
+        onSelect: handleSelectItem,
+        onBeforeStart: () => {
+          if (pendingTabRebuild) {
+            const refreshedRows = buildActiveTabView(currentTab);
+            tabScanner?.setRows(refreshedRows);
+          }
+        },
+        dwell: settings.dwellMs,
+        settleMs: 250,
+        logger,
+      });
+      if (!caregiverMode && !activeOverlay) tabScanner.start();
     }
   }
 }
@@ -915,10 +1696,14 @@ function setCaregiverMode(enabled) {
     : "পরিচর্যাকারী মোড: বন্ধ";
   dom.bannerCaregiver.classList.toggle("is-hidden", !caregiverMode);
 
+  if (currentTab === "phrases") {
+    renderCaregiverPhraseEditor();
+  }
+
   if (caregiverMode) {
     writeScanner.pause();
     overlayScanner?.pause();
-    placeholderScanner?.pause();
+    tabScanner?.pause();
     dom.bannerPaused.classList.add("is-hidden");
     dom.bannerAsleep.classList.add("is-hidden");
   } else {
@@ -926,8 +1711,8 @@ function setCaregiverMode(enabled) {
       overlayScanner.start();
     } else if (currentTab === "write") {
       writeScanner.start();
-    } else if (placeholderScanner) {
-      placeholderScanner.start();
+    } else if (tabScanner) {
+      tabScanner.start();
     }
   }
 }
@@ -935,7 +1720,7 @@ function setCaregiverMode(enabled) {
 function getActiveScanner() {
   if (activeOverlay && overlayScanner) return overlayScanner;
   if (currentTab === "write") return writeScanner;
-  if (placeholderScanner) return placeholderScanner;
+  if (tabScanner) return tabScanner;
   return null;
 }
 
@@ -950,15 +1735,26 @@ window.addEventListener("keydown", (e) => {
     if (e.repeat) return;
     const sc = getActiveScanner();
     if (sc) {
+      if (currentTab === "practice" && !activeOverlay && !sc.paused && !sc.asleep && !sc.settling) {
+        if (practiceTrial.startedAt === null) practiceTrial.startedAt = Date.now();
+        practiceTrial.physicalPresses++;
+      }
       sc.onSwitch();
+      if (currentTab === "practice" && !activeOverlay) renderPracticeDisplay();
       updateLogCount();
     }
   } else if (e.code === "Backspace") {
     e.preventDefault();
     if (e.repeat) return;
-    editor.backspace();
-    renderEditor();
-    refreshSuggestions({ immediateRow0: false });
+    if (currentTab === "practice" && !activeOverlay) {
+      practiceEditor.backspace();
+      renderPracticeDisplay();
+      refreshPracticeSuggestions({ immediateRow0: false });
+    } else {
+      editor.backspace();
+      renderEditor();
+      refreshSuggestions({ immediateRow0: false });
+    }
     updateLogCount();
   }
 });
@@ -988,11 +1784,98 @@ dom.tabs.forEach((btn) => {
   btn.addEventListener("click", () => {
     closeOverlay({ resumeWrite: false });
     switchTab(btn.dataset.tab);
+    btn.blur();
   });
 });
 
 document.querySelectorAll(".js-back-to-write").forEach((btn) => {
-  btn.addEventListener("click", () => switchTab("write"));
+  btn.addEventListener("click", () => {
+    switchTab("write");
+    btn.blur();
+  });
+});
+
+// Caregiver Phrase Editor controls
+dom.btnAddPhrase?.addEventListener("click", () => {
+  const txt = dom.inputNewPhrase.value.trim();
+  if (!txt) return;
+  phraseCategories = savePhrases(addPhraseToCategory(phraseCategories, activePhraseCatId, txt));
+  dom.inputNewPhrase.value = "";
+  const built = renderPhraseBoardDOM();
+  tabGrid = built.grid;
+  tabScanner?.setRows(built.rows);
+  showFeedback(`নতুন ফ্রেজ যোগ হয়েছে: "${txt}"`);
+});
+
+dom.btnResetPhrases?.addEventListener("click", async () => {
+  try {
+    phraseCategories = await resetDefaultPhrases();
+    const built = renderPhraseBoardDOM();
+    tabGrid = built.grid;
+    tabScanner?.setRows(built.rows);
+    showFeedback("ফ্রেজ বোর্ড ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।");
+  } catch (err) {
+    console.error("Reset phrases error:", err);
+  }
+});
+
+// Direct Settings controls (immediate save + blur so Space stays dedicated to switch)
+function bindSettingControl(el, getPatch) {
+  if (!el) return;
+  el.addEventListener("change", () => {
+    updateSettings(getPatch(el), { rebuildScanGrid: true });
+    if (!caregiverMode) el.blur();
+  });
+  if (el.type === "range") {
+    el.addEventListener("input", () => {
+      updateSettings(getPatch(el), { rebuildScanGrid: false });
+    });
+  }
+}
+
+bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
+bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
+bindSettingControl(dom.setEditorFont, (el) => ({ editorFont: el.value }));
+bindSettingControl(dom.setEditorSize, (el) => ({ editorFontSize: Number(el.value) }));
+bindSettingControl(dom.setDwell, (el) => ({ dwellMs: Number(el.value) }));
+bindSettingControl(dom.setHlTheme, (el) => ({ highlightTheme: el.value }));
+bindSettingControl(dom.setHlSize, (el) => ({ highlightSize: el.value }));
+bindSettingControl(dom.setSessionLabel, (el) => ({ sessionLabel: el.value }));
+bindSettingControl(dom.setVoice, (el) => ({ voiceURI: el.value }));
+
+// Practice pointer controls
+dom.practiceModeSelect?.addEventListener("change", () => {
+  practiceMode = dom.practiceModeSelect.value;
+  resetPracticeTrial();
+  const rows = buildActiveTabView("practice");
+  tabScanner?.setRows(rows);
+  if (!caregiverMode) tabScanner?.start();
+  dom.practiceModeSelect.blur();
+});
+
+dom.practiceSentenceSelect?.addEventListener("change", () => {
+  practiceSentenceIdx = Number(dom.practiceSentenceSelect.value) || 0;
+  resetPracticeTrial();
+  refreshPracticeSuggestions({ immediateRow0: true });
+  if (!caregiverMode) tabScanner?.start();
+  dom.practiceSentenceSelect.blur();
+});
+
+dom.btnPracticeReset?.addEventListener("click", () => {
+  resetPracticeTrial();
+  if (!caregiverMode) tabScanner?.start();
+  dom.btnPracticeReset.blur();
+});
+
+dom.btnRunCoverage?.addEventListener("click", () => {
+  const cov = verifySentenceCoverage(COVERAGE_20_SENTENCES, Editor);
+  if (dom.practiceResultBanner && dom.practiceResultText) {
+    dom.practiceResultText.textContent = cov.allSupported
+      ? `✓ ২০-বাক্য কভারেজ পরীক্ষা সফল (${cov.sentenceCount}/${cov.sentenceCount})! মোট ${cov.totalInputs} কী-স্ট্রোকের মধ্যে পেজ ১-এ ${cov.page1Inputs}টি (${cov.page1SharePct}%) এবং পেজ ২-এ ${cov.page2Inputs}টি — কোনো অক্ষর বাদ পড়েনি।`
+      : `⚠ কভারেজ ত্রুটি: বাদ পড়া অক্ষর ${cov.missingChars.length}টি`;
+    dom.practiceResultBanner.classList.remove("is-hidden");
+  }
+  dom.btnRunCoverage.blur();
 });
 
 dom.btnCaregiverToggle.addEventListener("click", () => {
@@ -1020,7 +1903,13 @@ dom.btnSimSwitch.addEventListener("click", () => {
     showFeedback("পরিচর্যাকারী মোড চালু আছে — সুইচ চালাতে এক-সুইচ মোডে ফিরুন।", true);
     return;
   }
-  getActiveScanner()?.onSwitch();
+  const sc = getActiveScanner();
+  if (sc && currentTab === "practice" && !activeOverlay && !sc.paused && !sc.asleep && !sc.settling) {
+    if (practiceTrial.startedAt === null) practiceTrial.startedAt = Date.now();
+    practiceTrial.physicalPresses++;
+  }
+  sc?.onSwitch();
+  if (currentTab === "practice" && !activeOverlay) renderPracticeDisplay();
   updateLogCount();
   dom.btnSimSwitch.blur();
 });
@@ -1078,15 +1967,27 @@ dom.btnExportCsv.addEventListener("click", () => {
   dom.btnExportCsv.blur();
 });
 
-// Boot Phase 2 (load offline lexicon before starting scanner)
+// Boot Phase 4 (load offline lexicon and phrases before starting scanner)
 async function initApp() {
   applyVisualSettings(settings);
   updateTtsStatus(tts.state);
+  populateVoiceSelect();
   renderEditor();
   try {
-    lexicon = await loadLexicon();
+    const [loadedLexicon, loadedPhrases] = await Promise.all([
+      loadLexicon().catch((err) => {
+        console.warn("Offline lexicon fallback:", err);
+        return { words: [], bigram: {} };
+      }),
+      loadPhrases().catch((err) => {
+        console.warn("Phrases load fallback:", err);
+        return [];
+      }),
+    ]);
+    lexicon = loadedLexicon;
+    phraseCategories = loadedPhrases;
   } catch (err) {
-    console.warn("Offline lexicon fallback:", err);
+    console.warn("Init fallback:", err);
   }
   currentSuggestions = suggestLocal(
     editor.getPrefix(),

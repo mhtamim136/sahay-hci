@@ -24,6 +24,7 @@ export class Editor {
     this.version = 0;
     this.activeStyle = { bold: false, italic: false, underline: false };
     this.onSelectionUndone = onSelectionUndone;
+    this._lastWasSugSpace = false;
   }
 
   getPlainText() {
@@ -192,6 +193,16 @@ export class Editor {
     }
 
     this._pushUndoSnapshot(selectionId != null ? [selectionId] : []);
+    // Trim automatic trailing suggestion space if the user immediately types sentence punctuation
+    if (
+      this._lastWasSugSpace &&
+      (str === "।" || str === "?") &&
+      this.chars.length > 0 &&
+      this.chars[this.chars.length - 1].ch === " "
+    ) {
+      this.chars.pop();
+    }
+    this._lastWasSugSpace = false;
     this._appendString(str, this.activeStyle, selectionId);
     this.version++;
     return { ok: true, changed: true, text: this.getPlainText() };
@@ -226,6 +237,7 @@ export class Editor {
     this._pushUndoSnapshot(selectionId != null ? [selectionId] : []);
     this.chars.length = prefixStart;
     this._appendString(word + " ", style, selectionId);
+    this._lastWasSugSpace = true;
     this.version++;
     return { ok: true, changed: true, text: this.getPlainText() };
   }

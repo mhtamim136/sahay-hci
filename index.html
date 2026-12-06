@@ -82,44 +82,197 @@
       </section>
     </main>
 
-    <!-- PLACEHOLDER VIEWS FOR UPCOMING PHASES -->
+    <!-- PHRASES VIEW (Phase 4) -->
     <section id="view-phrases" class="view-panel" aria-label="Phrases">
-      <div class="placeholder-card">
-        <h2>ফ্রেজ বোর্ড (Phrases) — Phase 4-এ যুক্ত হবে</h2>
-        <p>এখানে প্রয়োজন, স্বাস্থ্য, পরিবার ও অনুভূতির তৈরি বাক্যগুলো দুই-কলামে স্ক্যান করে দ্রুত বলা যাবে।</p>
-        <div class="placeholder-back-row">
-          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+      <div class="panel-card phrases-panel">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="panel-title">ফ্রেজ বোর্ড (Phrases)</h2>
+            <p class="panel-subtitle">যেকোনো তৈরি বাক্যে স্ক্যান করে চাপ দিলে সাথে সাথে পড়ে শোনাবে।</p>
+          </div>
+          <span id="phrase-speak-status" class="status-pill">বাক্য নির্বাচন করুন</span>
+        </div>
+
+        <div class="phrase-board-grid">
+          <div class="phrase-cat-panel">
+            <div class="phrase-col-label">১. বিভাগ (Category)</div>
+            <div id="phrase-cat-col" class="phrase-cat-col"></div>
+          </div>
+          <div class="phrase-tiles-panel">
+            <div class="phrase-col-label">২. নির্বাচিত বিভাগের বাক্য</div>
+            <div id="phrase-tiles-col" class="phrase-tiles-col"></div>
+          </div>
+        </div>
+
+        <div id="phrase-nav-row" class="scan-row scan-row--recovery"></div>
+
+        <!-- Caregiver Phrase Editor (only visible in Caregiver Editing Mode) -->
+        <div id="caregiver-phrase-box" class="caregiver-box is-hidden">
+          <div class="caregiver-box-header">
+            <strong>🛠 পরিচর্যাকারী ফ্রেজ সম্পাদনা</strong>
+            <button id="btn-reset-phrases" class="btn-utility" type="button">ডিফল্ট ফ্রেজ ফিরিয়ে আনুন</button>
+          </div>
+          <div class="caregiver-add-row">
+            <input id="input-new-phrase" class="cg-input" type="text" placeholder="নির্বাচিত বিভাগে নতুন বাংলা বাক্য লিখুন…" />
+            <button id="btn-add-phrase" class="btn-resume-safe" type="button">+ যোগ করুন</button>
+          </div>
+          <div id="caregiver-phrase-list" class="caregiver-phrase-list"></div>
         </div>
       </div>
     </section>
 
+    <!-- PRACTICE / EVALUATION VIEW (Phase 5) -->
     <section id="view-practice" class="view-panel" aria-label="Practice">
-      <div class="placeholder-card">
-        <h2>অনুশীলন (Practice) — Phase 5-এ যুক্ত হবে</h2>
-        <p>লক্ষ্য বাক্য টাইপিং, KLM ও মূল্যায়ন মেট্রিক এবং CSV বিশ্লেষণ এখানে থাকবে। এখনই Write স্ক্রিনের উপরের <strong>CSV লগ</strong> বাটন থেকে Phase 1-এর সব ইভেন্ট লগ ডাউনলোড করা যায়।</p>
-        <div class="placeholder-back-row">
-          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+      <div class="panel-card practice-panel">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="panel-title">অনুশীলন ও মূল্যায়ন (Practice & Evaluation)</h2>
+            <p class="panel-subtitle">A (বর্ণানুক্রমিক), B (ফ্রিকোয়েন্সি), এবং C (ফ্রিকোয়েন্সি + প্রেডিকশন) তুলনা করে সময়, ভুল ও সাশ্রয় পরিমাপ করুন।</p>
+          </div>
+          <div class="practice-top-controls">
+            <select id="practice-mode-select" class="cg-select" title="পরীক্ষার মোড (A / B / C)">
+              <option value="plain_alpha">A: সাধারণ বর্ণানুক্রমিক</option>
+              <option value="frequency_only">B: ফ্রিকোয়েন্সি বিন্যাস</option>
+              <option value="frequency_prediction" selected>C: ফ্রিকোয়েন্সি + প্রেডিকশন</option>
+            </select>
+            <select id="practice-sentence-select" class="cg-select" title="লক্ষ্য বাক্য নির্বাচন"></select>
+            <button id="btn-practice-reset" class="btn-utility" type="button" tabindex="-1">↺ নতুন করে</button>
+            <button id="btn-run-coverage" class="btn-utility" type="button" tabindex="-1">✓ ২০-বাক্য কভারেজ</button>
+          </div>
         </div>
+
+        <div class="practice-target-card">
+          <div class="practice-target-row">
+            <span class="practice-badge">লক্ষ্য বাক্য (<span id="practice-sent-idx">১/২০</span>):</span>
+            <span id="practice-target-text" class="practice-target-text"></span>
+          </div>
+          <div class="practice-typed-box">
+            <span id="practice-typed-text" class="practice-typed-text"></span><span class="editor-cursor" aria-hidden="true"></span>
+          </div>
+          <div id="practice-metrics-bar" class="practice-metrics-bar"></div>
+        </div>
+
+        <div id="practice-result-banner" class="state-banner state-banner--toast is-hidden" role="status" aria-live="polite">
+          <span id="practice-result-text"></span>
+        </div>
+
+        <div id="practice-keyboard-rows" class="scan-rows"></div>
       </div>
     </section>
 
+    <!-- SETTINGS VIEW (Phase 4) -->
     <section id="view-settings" class="view-panel" aria-label="Settings">
-      <div class="placeholder-card">
-        <h2>সেটিংস (Settings) — Phase 4-এ যুক্ত হবে</h2>
-        <p>ফন্ট পরিবার ও আকার (কিবোর্ড ও লেখার জন্য আলাদা), স্ক্যান গতি, হাইলাইট রঙ, ভয়েস ও হাত/পা লেবেল সেটিংস এখানে থাকবে।</p>
-        <div class="placeholder-back-row">
-          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+      <div class="panel-card settings-panel">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="panel-title">সেটিংস (Settings)</h2>
+            <p class="panel-subtitle">সব পরিবর্তন তাৎক্ষণিক কার্যকর হয় ও স্বয়ংক্রিয়ভাবে সংরক্ষিত থাকে। নিচের বাটনগুলো এক-সুইচ দিয়েও চালানো যায়।</p>
+          </div>
+          <span id="switch-test-badge" class="status-pill">সুইচ পরীক্ষা: ০ বার</span>
         </div>
+
+        <!-- Live Bangla Font Preview -->
+        <div class="preview-grid">
+          <div class="preview-card">
+            <span class="preview-label">কিবোর্ডের অক্ষরের প্রিভিউ (<span id="lbl-kbd-font-meta"></span>)</span>
+            <div id="preview-kbd-sample" class="preview-kbd-sample">কা র কে ক ন কি ক্ ত ক্ষ স্ত্রী</div>
+          </div>
+          <div class="preview-card preview-card--paper">
+            <span class="preview-label">লেখার অক্ষরের প্রিভিউ (<span id="lbl-editor-font-meta"></span>)</span>
+            <div id="preview-editor-sample" class="preview-editor-sample">আমি পানি খাবো — ক্ষুধা লেগেছে, আঁকা ও পড়া।</div>
+          </div>
+        </div>
+
+        <!-- Direct Pointer Controls (for Caregiver / quick adjustment) -->
+        <div class="settings-controls-grid">
+          <label class="ctrl-item">
+            <span>কিবোর্ড ফন্ট</span>
+            <select id="set-kbd-font" class="cg-select"></select>
+          </label>
+          <label class="ctrl-item">
+            <span>কিবোর্ড আকার (<span id="val-kbd-size">28</span>px)</span>
+            <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
+          </label>
+          <label class="ctrl-item">
+            <span>লেখার ফন্ট</span>
+            <select id="set-editor-font" class="cg-select"></select>
+          </label>
+          <label class="ctrl-item">
+            <span>লেখার আকার (<span id="val-editor-size">28</span>px)</span>
+            <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
+          </label>
+          <label class="ctrl-item">
+            <span>স্ক্যান গতি (<span id="val-dwell">1000</span> ms)</span>
+            <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
+          </label>
+          <label class="ctrl-item">
+            <span>হাইলাইট রঙ</span>
+            <select id="set-hl-theme" class="cg-select">
+              <option value="amber">সোনালি হলুদ (Amber)</option>
+              <option value="cyan">উজ্জ্বল নীল (Cyan)</option>
+              <option value="coral">গোলাপি-কমলা (Coral)</option>
+            </select>
+          </label>
+          <label class="ctrl-item">
+            <span>হাইলাইট বর্ডার</span>
+            <select id="set-hl-size" class="cg-select">
+              <option value="normal">সাধারণ (3px)</option>
+              <option value="thick">পুরু (4px)</option>
+              <option value="extra">অতিরিক্ত পুরু (6px)</option>
+            </select>
+          </label>
+          <label class="ctrl-item">
+            <span>সেশন সুইচ লেবেল (শুধু লগ)</span>
+            <select id="set-session-label" class="cg-select">
+              <option value="hand">হাত (Hand switch)</option>
+              <option value="foot">পা (Foot pedal)</option>
+            </select>
+          </label>
+          <label class="ctrl-item">
+            <span>বাংলা ভয়েস (TTS)</span>
+            <select id="set-voice" class="cg-select"></select>
+          </label>
+        </div>
+
+        <!-- Scannable Single-Switch Settings Grid -->
+        <div id="settings-scan-rows" class="scan-rows"></div>
       </div>
     </section>
 
+    <!-- HELP VIEW (Phase 4) -->
     <section id="view-help" class="view-panel" aria-label="Help">
-      <div class="placeholder-card">
-        <h2>সাহায্য (Help) — Phase 4-এ যুক্ত হবে</h2>
-        <p>পরিচর্যাকারীদের জন্য সুইচ সংযোগ, অবস্থান ও ব্যবহারের ধাপগুলো এখানে থাকবে। এখন পরীক্ষার জন্য আপনার কিবোর্ডের <strong>Space</strong> কী চাপলেই এক-সুইচ হিসেবে কাজ করবে।</p>
-        <div class="placeholder-back-row">
-          <button class="btn-resume-safe js-back-to-write" type="button" tabindex="-1">↩ লিখুন পাতায় ফিরুন</button>
+      <div class="panel-card help-panel">
+        <div class="panel-header-row">
+          <div>
+            <h2 class="panel-title">সাহায্য ও পরিচর্যাকারী নির্দেশিকা (Help)</h2>
+            <p class="panel-subtitle">শুরু করার সহজ ৪টি ধাপ — এক-সুইচ ব্যবহারকারী নিচের বাটন দিয়ে সরাসরি লিখুন পাতায় ফিরতে পারেন।</p>
+          </div>
         </div>
+
+        <div class="help-cards-grid">
+          <article class="help-step-card">
+            <span class="help-step-num">ধাপ ১</span>
+            <h3>USB কেবল ও সুইচ সংযোগ</h3>
+            <p>Arduino Pro Micro বোর্ডটি USB ডেটা কেবলে ল্যাপটপে লাগান (কোনো ড্রাইভার বা Wi-Fi লাগবে না)। হাতের বাটন বা পায়ের প্যাডেল ৩.৫ মিমি জ্যাকে লাগান — যেকোনো একটিই যথেষ্ট।</p>
+          </article>
+          <article class="help-step-card">
+            <span class="help-step-num">ধাপ ২</span>
+            <h3>আরামদায়ক অবস্থান</h3>
+            <p>ব্যবহারকারী হাত বা পায়ের যে অংশটি সবচেয়ে সহজে নড়াতে পারেন, সুইচটি সেখানে স্থির রাখুন। চাপ দিলে বোর্ডের LED জ্বলবে ও বিপ শব্দ শোনা যাবে।</p>
+          </article>
+          <article class="help-step-card">
+            <span class="help-step-num">ধাপ ৩</span>
+            <h3>এক-সুইচে লেখা ও কথা বলা</h3>
+            <p>সারি হলুদ হলে একবার সুইচ চাপুন, এরপর কাঙ্ক্ষিত অক্ষর বা শব্দের ঘরে কমলা আলো এলে দ্বিতীয়বার চাপুন। ভুল হলে <strong>বাতিল (Undo)</strong> বা <strong>মুছুন</strong> ব্যবহার করুন; <strong>বলুন</strong> চাপলে বাক্য শোনা যাবে।</p>
+          </article>
+          <article class="help-step-card">
+            <span class="help-step-num">ধাপ ৪</span>
+            <h3>নিরাপত্তা ও পরিচর্যাকারী মোড</h3>
+            <p>অন্য উইন্ডোতে গেলে স্ক্যানিং নিরাপদে বিরতিতে যায়; ফিরে প্রথম চাপে শুধু আবার শুরু হয়। ফ্রেজ যোগ বা সম্পাদনা করতে মাউস দিয়ে <strong>পরিচর্যাকারী মোড</strong> চালু করুন।</p>
+          </article>
+        </div>
+
+        <div id="help-scan-rows" class="scan-rows"></div>
       </div>
     </section>
 
