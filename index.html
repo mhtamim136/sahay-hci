@@ -24,6 +24,9 @@
       </nav>
 
       <div class="header-actions">
+        <button id="btn-fullscreen" class="btn-utility" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
+          ⛶ পূর্ণ স্ক্রিন
+        </button>
         <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
           ⬇ CSV লগ (<span id="log-count">0</span>)
         </button>
@@ -185,6 +188,29 @@
 
         <!-- Direct Pointer Controls (for Caregiver / quick adjustment) -->
         <div class="settings-controls-grid">
+          <label class="ctrl-item">
+            <span>রঙের থিম (Theme)</span>
+            <select id="set-app-theme" class="cg-select">
+              <option value="dark">ডার্ক স্লেট (Dark Slate)</option>
+              <option value="day">দিনের আলো (Warm Day Mode)</option>
+              <option value="cream">চোখ-সহনীয় ক্রিম (Soft Cream)</option>
+              <option value="contrast">উচ্চ কনট্রাস্ট (High Contrast)</option>
+            </select>
+          </label>
+          <label class="ctrl-item">
+            <span>কিবোর্ড বিন্যাস (Write)</span>
+            <select id="set-write-layout" class="cg-select">
+              <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
+              <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই... ক খ গ)</option>
+            </select>
+          </label>
+          <label class="ctrl-item">
+            <span>সুইচ চাপার শব্দ (Audio Beep)</span>
+            <select id="set-sound-feedback" class="cg-select">
+              <option value="false">বন্ধ</option>
+              <option value="true">চালু (হালকা বিপ)</option>
+            </select>
+          </label>
           <label class="ctrl-item">
             <span>কিবোর্ড ফন্ট</span>
             <select id="set-kbd-font" class="cg-select"></select>

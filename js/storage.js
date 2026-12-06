@@ -42,12 +42,22 @@ export const HIGHLIGHT_THEMES = {
   },
 };
 
+export const APP_THEMES = {
+  dark: { id: "dark", label: "ডার্ক স্লেট (Dark Slate)" },
+  day: { id: "day", label: "দিনের আলো (Warm Day Mode)" },
+  cream: { id: "cream", label: "চোখ-সহনীয় ক্রিম (Soft Cream)" },
+  contrast: { id: "contrast", label: "উচ্চ কনট্রাস্ট (High Contrast)" },
+};
+
 export const DEFAULT_SETTINGS = {
   dwellMs: 1000,
   adaptiveEnabled: false,      // Always OFF by default until fixed-speed baseline measured
   baselineSelMs: null,
   baseline: null,              // { baseSelMs, baseRatio, baseDwellMs, errors, sampleCount }
   sessionLabel: "hand",        // "hand" | "foot" (label only; hardware ORs both to SPACE)
+  appTheme: "dark",            // "dark" | "day" | "cream" | "contrast"
+  writeLayout: "frequency",    // "frequency" | "alphabetical"
+  soundFeedback: false,        // Optional gentle Web Audio click on switch press
   kbdFont: "Noto Sans Bengali",
   kbdFontSize: 28,
   editorFont: "Noto Sans Bengali",
@@ -130,6 +140,9 @@ export function sanitizeSettings(raw) {
     baselineSelMs: baseSel,
     baseline,
     sessionLabel: raw.sessionLabel === "foot" ? "foot" : "hand",
+    appTheme: APP_THEMES[raw.appTheme] ? raw.appTheme : "dark",
+    writeLayout: raw.writeLayout === "alphabetical" ? "alphabetical" : "frequency",
+    soundFeedback: Boolean(raw.soundFeedback),
     kbdFont: validFont(raw.kbdFont),
     kbdFontSize: clamp(raw.kbdFontSize, 18, 44, DEFAULT_SETTINGS.kbdFontSize),
     editorFont: validFont(raw.editorFont),

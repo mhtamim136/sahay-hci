@@ -134,6 +134,37 @@ export class Editor {
     return prevSpace === -1 ? before : before.slice(prevSpace + 1);
   }
 
+  /**
+   * Returns contextual preview state for vowel-sign / hasanta / chandrabindu keys.
+   * When a consonant or consonant cluster ends the text, vowel signs dynamically
+   * preview attached to that exact consonant (e.g., ম -> মা, মে, মি, ম্).
+   */
+  getSignPreviewState() {
+    const len = this.chars.length;
+    if (len === 0) {
+      return { signBase: null, canAttachSign: false, canAttachMark: false };
+    }
+    const prev = this.chars[len - 1].ch;
+    if (RE_CONSONANT.test(prev)) {
+      let start = len - 1;
+      while (
+        start >= 2 &&
+        this.chars[start - 1].ch === CH_HASANTA &&
+        RE_CONSONANT.test(this.chars[start - 2].ch)
+      ) {
+        start -= 2;
+      }
+      const cluster = this.chars.slice(start, len).map((c) => c.ch).join("");
+      return { signBase: cluster, canAttachSign: true, canAttachMark: true };
+    }
+    if (RE_INDEP_VOWEL.test(prev) || RE_VOWEL_SIGN.test(prev)) {
+      const segs = this.getGraphemes();
+      const lastSeg = segs.length ? segs[segs.length - 1].segment : prev;
+      return { signBase: lastSeg, canAttachSign: false, canAttachMark: true };
+    }
+    return { signBase: null, canAttachSign: false, canAttachMark: false };
+  }
+
   canInsertChar(char, charType = "consonant") {
     const prev = this.chars.length ? this.chars[this.chars.length - 1].ch : "";
     if (charType === "sign") {

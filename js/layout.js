@@ -297,6 +297,7 @@ export function buildPracticeRows({ page = 1, suggestions = [], layoutMode = "fr
 
   const practiceRow6 = [
     cmd("practice_undo", "বাতিল", { role: "undo", icon: "↶" }),
+    cmd("practice_reset", "নতুন করে", { role: "danger", icon: "↺" }),
     cmd("practice_complete", "সম্পন্ন", { role: "speak", icon: "✓" }),
     cmd("practice_next_sentence", "পরের বাক্য", { role: "action", icon: "⏭" }),
     cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "A সাধারণ" : layoutMode === "frequency_only" ? "B ফ্রিকোয়েন্সি" : "C +প্রেডিকশন"}`, {
@@ -408,20 +409,35 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
 export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voiceSummary }) {
   const hlLabels = { amber: "সোনালি", cyan: "নীল", coral: "গোলাপি" };
   const szLabels = { normal: "সাধারণ", thick: "পুরু", extra: "অতিরিক্ত পুরু" };
+  const themeLabels = { dark: "ডার্ক স্লেট", day: "দিনের আলো", cream: "ক্রিম", contrast: "উচ্চ কনট্রাস্ট" };
   return [
-    // Row 0: Keyboard font family & size
+    // Row 0: Theme & Write keyboard layout
+    [
+      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "ডার্ক"}`, { role: "format", icon: "🎨" }),
+      cmd(
+        "toggle_write_layout",
+        `বিন্যাস: ${settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক (ক, খ, গ)" : "ফ্রিকোয়েন্সি (দ্রুত)"}`,
+        { role: "action", icon: "⌨" }
+      ),
+      cmd(
+        "toggle_sound_feedback",
+        `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
+        { role: settings.soundFeedback ? "speak" : "nav", icon: "🔔" }
+      ),
+    ],
+    // Row 1: Keyboard font family & size
     [
       cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "format", icon: "Aa" }),
       cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "action" }),
       cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "action" }),
     ],
-    // Row 1: Typed text font family & size
+    // Row 2: Typed text font family & size
     [
       cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "format", icon: "Aa" }),
       cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "action" }),
       cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "action" }),
     ],
-    // Row 2: Scan speed & adaptive speed
+    // Row 3: Scan speed & adaptive speed
     [
       cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "speak", icon: "⚡" }),
       cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "undo", icon: "🐢" }),
@@ -432,7 +448,7 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         { role: adaptiveEnabled ? "speak" : "nav" }
       ),
     ],
-    // Row 3: Highlight colour, size, Hand/Foot label
+    // Row 4: Highlight colour, size, Hand/Foot label
     [
       cmd("cycle_hl_theme", `হাইলাইট রঙ: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "format" }),
       cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "format" }),
@@ -442,13 +458,13 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         { role: "action" }
       ),
     ],
-    // Row 4: Voice & Switch tester
+    // Row 5: Voice & Switch tester
     [
       cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "speak", icon: "🔊" }),
       cmd("test_voice", "ভয়েস পরীক্ষা", { role: "speak" }),
       cmd("test_switch", "সুইচ পরীক্ষা", { role: "export" }),
     ],
-    // Row 5: Global navigation (leave Settings by its own scanned Back item, Section 6.1)
+    // Row 6: Global navigation (leave Settings by its own scanned Back item, Section 6.1)
     [
       cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
       cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
@@ -472,15 +488,19 @@ export function buildHelpRows() {
 
 /**
  * Build the complete scan matrix for the Write keyboard.
+ * Supports both Frequency layout (default) and Alphabetical (ক, খ, গ) layout.
  * Row 0 is the suggestion bar (empty array when no suggestions — Scanner skips empty rows).
  */
-export function buildWriteRows({ page = 1, suggestions = [] } = {}) {
+export function buildWriteRows({ page = 1, suggestions = [], writeLayout = "frequency" } = {}) {
   const suggestionRow = (suggestions || []).slice(0, 5).map((word) => ({
     kind: "suggestion",
     word: nfc(word),
     display: nfc(word),
   }));
-  const bodyRows = page === 2 ? PAGE_2_ROWS : PAGE_1_ROWS;
+  const isAlpha = writeLayout === "alphabetical";
+  const bodyRows = isAlpha
+    ? (page === 2 ? PAGE_2_ALPHA_ROWS : PAGE_1_ALPHA_ROWS)
+    : (page === 2 ? PAGE_2_ROWS : PAGE_1_ROWS);
   const recoveryRow = buildWriteRecoveryRow(page);
   return [suggestionRow, ...bodyRows, recoveryRow];
 }

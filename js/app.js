@@ -11,6 +11,7 @@ import {
   cycleOption,
   FONT_OPTIONS,
   HIGHLIGHT_THEMES,
+  APP_THEMES,
 } from "./storage.js";
 import {
   buildWriteRows,
@@ -84,6 +85,7 @@ let practiceTrial = {
   selectedItems: 0,
   physicalPresses: 0,
   correctedErrors: 0,
+  undoneIds: new Set(),
   completed: false,
 };
 
@@ -118,6 +120,7 @@ const dom = {
   statusTts: document.getElementById("status-tts"),
   statusAdaptive: document.getElementById("status-adaptive"),
   logCount: document.getElementById("log-count"),
+  btnFullscreen: document.getElementById("btn-fullscreen"),
   btnExportCsv: document.getElementById("btn-export-csv"),
   btnCaregiverToggle: document.getElementById("btn-caregiver-toggle"),
   btnExitCaregiver: document.getElementById("btn-exit-caregiver"),
@@ -148,6 +151,9 @@ const dom = {
   switchTestBadge: document.getElementById("switch-test-badge"),
   lblKbdFontMeta: document.getElementById("lbl-kbd-font-meta"),
   lblEditorFontMeta: document.getElementById("lbl-editor-font-meta"),
+  setAppTheme: document.getElementById("set-app-theme"),
+  setWriteLayout: document.getElementById("set-write-layout"),
+  setSoundFeedback: document.getElementById("set-sound-feedback"),
   setKbdFont: document.getElementById("set-kbd-font"),
   setKbdSize: document.getElementById("set-kbd-size"),
   valKbdSize: document.getElementById("val-kbd-size"),
@@ -246,7 +252,16 @@ const editor = new Editor({
 
 const practiceEditor = new Editor({
   onSelectionUndone: (ids, via) => {
-    practiceTrial.correctedErrors += Math.max(1, ids.length);
+    let added = 0;
+    for (const id of ids) {
+      if (id != null && !practiceTrial.undoneIds.has(id)) {
+        practiceTrial.undoneIds.add(id);
+        added++;
+      }
+    }
+    if (ids.length === 0 || added > 0) {
+      practiceTrial.correctedErrors += Math.max(added, ids.length === 0 ? 1 : 0);
+    }
     logger.markSelectionUndone(ids);
     logger.log("undo", {
       dwellMs: tabScanner?.dwell ?? settings.dwellMs,
@@ -256,8 +271,32 @@ const practiceEditor = new Editor({
   },
 });
 
+let audioCtx = null;
+function playSwitchSound(accepted = true) {
+  if (!settings.soundFeedback) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = accepted ? 1420 : 420;
+    gain.gain.value = 0.06;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    osc.start(now);
+    osc.stop(now + (accepted ? 0.032 : 0.055));
+  } catch {
+    // Ignore audio errors on restricted devices
+  }
+}
+
 function applyVisualSettings(s) {
   const root = document.documentElement;
+  document.body.dataset.theme = s.appTheme || "dark";
   const theme = HIGHLIGHT_THEMES[s.highlightTheme] || HIGHLIGHT_THEMES.amber;
   const borderWidth = s.highlightSize === "extra" ? "6px" : s.highlightSize === "normal" ? "3px" : "4px";
 
@@ -279,12 +318,17 @@ function applyVisualSettings(s) {
 }
 
 function updateSettings(patch, { rebuildScanGrid = true } = {}) {
+  const layoutChanged = patch.writeLayout && patch.writeLayout !== settings.writeLayout;
   settings = saveSettings({ ...settings, ...patch });
   applyVisualSettings(settings);
   logger.setSessionLabel(settings.sessionLabel);
   tts.setPreferredVoiceURI(settings.voiceURI);
   writeScanner?.setDwell(settings.dwellMs);
   tabScanner?.setDwell(settings.dwellMs);
+  if (layoutChanged) {
+    writePage = 1;
+    rebuildWriteKeyboard({ restart: false });
+  }
   if (rebuildScanGrid && currentTab === "settings" && tabScanner && !pendingTabRebuild) {
     const rows = buildSettingsRows({
       settings,
@@ -344,6 +388,9 @@ function syncSettingsControls() {
   if (dom.lblEditorFontMeta) {
     dom.lblEditorFontMeta.textContent = `${settings.editorFont}, ${settings.editorFontSize}px`;
   }
+  if (dom.setAppTheme) dom.setAppTheme.value = settings.appTheme || "dark";
+  if (dom.setWriteLayout) dom.setWriteLayout.value = settings.writeLayout || "frequency";
+  if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
   if (dom.valKbdSize) dom.valKbdSize.textContent = String(settings.kbdFontSize);
@@ -410,8 +457,10 @@ function renderEditor() {
   cursor.setAttribute("aria-hidden", "true");
   dom.editorOutput.appendChild(cursor);
 
-  const count = editor.getGraphemes().length;
-  dom.graphemeCount.textContent = `${count} বর্ণ`;
+  const graphemes = editor.getGraphemes().filter((g) => g.segment.trim().length > 0);
+  const plain = editor.getPlainText().trim();
+  const wordCount = plain ? plain.split(/\s+/).length : 0;
+  dom.graphemeCount.textContent = `${graphemes.length} বর্ণ · ${wordCount} শব্দ`;
 
   const st = editor.getActiveStyle();
   dom.pillBold.classList.toggle("is-on", st.bold);
@@ -420,7 +469,62 @@ function renderEditor() {
   dom.editorOutput.scrollTop = dom.editorOutput.scrollHeight;
 }
 
-function createKeyButton(item) {
+function applyDynamicSignPresentation(btn, item, preview) {
+  if (!item || item.kind !== "char") return;
+  btn.classList.remove("scan-key--sign-ready", "scan-key--sign-disabled");
+  if (item.charType === "sign" || item.charType === "hasanta") {
+    if (preview.canAttachSign && preview.signBase) {
+      btn.textContent = normalizeBangla(preview.signBase + item.output);
+      btn.classList.add("scan-key--sign-ready");
+    } else {
+      btn.textContent = "\u25CC" + item.output;
+      btn.classList.add("scan-key--sign-disabled");
+    }
+  } else if (item.charType === "chandrabindu") {
+    if (preview.canAttachMark && preview.signBase) {
+      btn.textContent = normalizeBangla(preview.signBase + item.output);
+      btn.classList.add("scan-key--sign-ready");
+    } else {
+      btn.textContent = "\u25CC" + item.output;
+      btn.classList.add("scan-key--sign-disabled");
+    }
+  } else if (item.charType === "post_mark") {
+    btn.classList.add(preview.canAttachMark ? "scan-key--sign-ready" : "scan-key--sign-disabled");
+  }
+}
+
+function updateDynamicSignKeys(targetGrid, rows, targetEd) {
+  if (!targetGrid?.cellEls || !rows) return;
+  const preview = targetEd.getSignPreviewState();
+  rows.forEach((row, rIdx) => {
+    row.forEach((item, cIdx) => {
+      const btn = targetGrid.cellEls[rIdx]?.[cIdx];
+      if (btn && item.kind === "char") {
+        applyDynamicSignPresentation(btn, item, preview);
+      }
+    });
+  });
+}
+
+function syncGridCommandLabels(targetGrid, rows) {
+  if (!targetGrid?.cellEls || !rows) return;
+  rows.forEach((row, rIdx) => {
+    row.forEach((item, cIdx) => {
+      const btn = targetGrid.cellEls[rIdx]?.[cIdx];
+      if (!btn || !item || item.kind !== "cmd") return;
+      const iconEl = btn.querySelector(".scan-key-icon");
+      if (iconEl && item.icon !== undefined) {
+        iconEl.textContent = item.icon;
+      }
+      const labelEl = btn.lastElementChild;
+      if (labelEl && labelEl.tagName === "SPAN" && !labelEl.classList.contains("scan-key-icon")) {
+        labelEl.textContent = item.display;
+      }
+    });
+  });
+}
+
+function createKeyButton(item, signPreview = null) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "scan-key";
@@ -434,6 +538,9 @@ function createKeyButton(item) {
       btn.classList.add(`scan-key--${item.charType}`);
     }
     btn.textContent = item.display;
+    if (signPreview) {
+      applyDynamicSignPresentation(btn, item, signPreview);
+    }
   } else {
     btn.classList.add("scan-key--cmd");
     if (item.role) btn.classList.add(`scan-key--role-${item.role}`);
@@ -450,7 +557,7 @@ function createKeyButton(item) {
   return btn;
 }
 
-function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowClass = "" } = {}) {
+function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowClass = "", signPreview = null } = {}) {
   container.innerHTML = "";
   const rowEls = [];
   const cellEls = [];
@@ -472,7 +579,7 @@ function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowCl
 
     const rowCells = [];
     row.forEach((item, cIdx) => {
-      const btn = createKeyButton(item);
+      const btn = createKeyButton(item, signPreview);
       // Caregiver click support (does not steal focus)
       btn.addEventListener("click", () => {
         if (!caregiverMode) return;
@@ -682,7 +789,11 @@ let overlayGrid = { rowEls: [], cellEls: [] };
 function renderSuggestionRowDOM(suggestions) {
   const rowEl = writeGrid.rowEls[0];
   if (!rowEl) return;
-  const rows = buildWriteRows({ page: writePage, suggestions });
+  const rows = buildWriteRows({
+    page: writePage,
+    suggestions,
+    writeLayout: settings.writeLayout,
+  });
   const sugRow = rows[0];
   rowEl.innerHTML = "";
   rowEl.classList.remove("is-empty-placeholder", "scan-row-active");
@@ -715,8 +826,13 @@ function refreshSuggestions({ immediateRow0 = false } = {}) {
     lexicon.bigram,
     5
   );
-  const nextRows = buildWriteRows({ page: writePage, suggestions: currentSuggestions });
+  const nextRows = buildWriteRows({
+    page: writePage,
+    suggestions: currentSuggestions,
+    writeLayout: settings.writeLayout,
+  });
   writeScanner.setRows(nextRows);
+  updateDynamicSignKeys(writeGrid, nextRows, editor);
   if (immediateRow0) {
     renderSuggestionRowDOM(currentSuggestions);
     pendingRow0Render = false;
@@ -726,12 +842,20 @@ function refreshSuggestions({ immediateRow0 = false } = {}) {
 }
 
 function rebuildWriteKeyboard({ restart = false } = {}) {
-  const rows = buildWriteRows({ page: writePage, suggestions: currentSuggestions });
+  const rows = buildWriteRows({
+    page: writePage,
+    suggestions: currentSuggestions,
+    writeLayout: settings.writeLayout,
+  });
+  const layoutTag = settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক" : "ফ্রিকোয়েন্সি";
   dom.kbdPageLabel.textContent =
     writePage === 2
-      ? "বাংলা কিবোর্ড — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)"
-      : "বাংলা কিবোর্ড — পেজ ১ (সর্বাধিক ব্যবহৃত বর্ণ)";
-  writeGrid = renderGrid(dom.keyboardRows, rows, { isWrite: true });
+      ? `বাংলা কিবোর্ড (${layoutTag}) — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)`
+      : `বাংলা কিবোর্ড (${layoutTag}) — পেজ ১`;
+  writeGrid = renderGrid(dom.keyboardRows, rows, {
+    isWrite: true,
+    signPreview: editor.getSignPreviewState(),
+  });
   writeScanner.setRows(rows);
   pendingGridRebuild = false;
   pendingRow0Render = false;
@@ -858,6 +982,7 @@ function resetPracticeTrial({ hideBanner = true } = {}) {
     selectedItems: 0,
     physicalPresses: 0,
     correctedErrors: 0,
+    undoneIds: new Set(),
     completed: false,
   };
   if (hideBanner && dom.practiceResultBanner) {
@@ -953,6 +1078,7 @@ function refreshPracticeSuggestions({ immediateRow0 = false } = {}) {
   });
   if (currentTab === "practice" && tabScanner) {
     tabScanner.setRows(nextRows);
+    updateDynamicSignKeys(tabGrid, nextRows, practiceEditor);
   }
   if (immediateRow0 && currentTab === "practice" && tabGrid.rowEls[0]) {
     const rowEl = tabGrid.rowEls[0];
@@ -1026,8 +1152,10 @@ function handleSelectItem(item, meta) {
   if (item.kind === "char") {
     const res = targetEd.insertChar(item.output, item.charType, meta.selectionId);
     if (!res.ok) {
+      playSwitchSound(false);
       showFeedback(res.reasonBn, true);
     } else if (inPractice) {
+      playSwitchSound(true);
       practiceTrial.selectedItems++;
       renderPracticeDisplay();
       refreshPracticeSuggestions({ immediateRow0: true });
@@ -1035,6 +1163,7 @@ function handleSelectItem(item, meta) {
         completePracticeTrial();
       }
     } else {
+      playSwitchSound(true);
       renderEditor();
       refreshSuggestions({ immediateRow0: true });
       recordTypingSelectionForAdaptive("char", meta);
@@ -1120,7 +1249,9 @@ function handleSelectItem(item, meta) {
           rebuildWriteKeyboard({ restart: false });
         } else {
           pendingGridRebuild = true;
-          writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+          writeScanner.setRows(
+            buildWriteRows({ page: writePage, suggestions: currentSuggestions, writeLayout: settings.writeLayout })
+          );
         }
       }
       return "continue";
@@ -1143,7 +1274,9 @@ function handleSelectItem(item, meta) {
           rebuildWriteKeyboard({ restart: false });
         } else {
           pendingGridRebuild = true;
-          writeScanner.setRows(buildWriteRows({ page: writePage, suggestions: currentSuggestions }));
+          writeScanner.setRows(
+            buildWriteRows({ page: writePage, suggestions: currentSuggestions, writeLayout: settings.writeLayout })
+          );
         }
       }
       return "continue";
@@ -1161,6 +1294,20 @@ function handleSelectItem(item, meta) {
 
     case "practice_complete":
       completePracticeTrial();
+      return "continue";
+
+    case "practice_reset":
+      resetPracticeTrial();
+      if (meta.fromCaregiverClick) {
+        const rows = buildActiveTabView("practice");
+        tabScanner?.setRows(rows);
+      } else {
+        pendingTabRebuild = true;
+        tabScanner?.setRows(
+          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+        );
+      }
+      showFeedback("অনুশীলন বাক্যটি নতুন করে শুরু হয়েছে।");
       return "continue";
 
     case "practice_next_sentence":
@@ -1291,6 +1438,7 @@ function handleSelectItem(item, meta) {
           overlayGrid = renderGrid(dom.adaptiveRows, rows, { isOverlay: true });
           overlayScanner?.setRows(rows);
         } else {
+          syncGridCommandLabels(overlayGrid, rows);
           pendingOverlayRows = { kind: "adaptive", rows };
           overlayScanner?.setRows(rows);
         }
@@ -1305,6 +1453,7 @@ function handleSelectItem(item, meta) {
           tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
           tabScanner?.setRows(rows);
         } else {
+          syncGridCommandLabels(tabGrid, rows);
           pendingTabRebuild = true;
           tabScanner?.setRows(rows);
         }
@@ -1338,6 +1487,9 @@ function handleSelectItem(item, meta) {
       return "continue";
     }
 
+    case "cycle_app_theme":
+    case "toggle_write_layout":
+    case "toggle_sound_feedback":
     case "cycle_kbd_font":
     case "kbd_size_down":
     case "kbd_size_up":
@@ -1352,7 +1504,15 @@ function handleSelectItem(item, meta) {
     case "cycle_voice": {
       const fontIds = FONT_OPTIONS.map((f) => f.id);
       const opts = { rebuildScanGrid: false };
-      if (item.cmd === "cycle_kbd_font") {
+      if (item.cmd === "cycle_app_theme") {
+        const nextTheme = cycleOption(settings.appTheme, Object.keys(APP_THEMES));
+        updateSettings({ appTheme: nextTheme }, opts);
+      } else if (item.cmd === "toggle_write_layout") {
+        const nextLayout = settings.writeLayout === "alphabetical" ? "frequency" : "alphabetical";
+        updateSettings({ writeLayout: nextLayout }, opts);
+      } else if (item.cmd === "toggle_sound_feedback") {
+        updateSettings({ soundFeedback: !settings.soundFeedback }, opts);
+      } else if (item.cmd === "cycle_kbd_font") {
         updateSettings({ kbdFont: cycleOption(settings.kbdFont, fontIds) }, opts);
       } else if (item.cmd === "kbd_size_down") {
         updateSettings({ kbdFontSize: Math.max(18, settings.kbdFontSize - 2) }, opts);
@@ -1398,6 +1558,7 @@ function handleSelectItem(item, meta) {
           tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
           tabScanner?.setRows(rows);
         } else {
+          syncGridCommandLabels(tabGrid, rows);
           pendingTabRebuild = true;
           tabScanner?.setRows(rows);
         }
@@ -1614,7 +1775,10 @@ function buildActiveTabView(tabId) {
       suggestions: practiceSuggestions,
       layoutMode: practiceMode,
     });
-    tabGrid = renderGrid(dom.practiceKeyboardRows, rows, { isWrite: true });
+    tabGrid = renderGrid(dom.practiceKeyboardRows, rows, {
+      isWrite: true,
+      signPreview: practiceEditor.getSignPreviewState(),
+    });
     if (tabGrid.rowEls[0] && rows[0].length === 0) {
       tabGrid.rowEls[0].textContent =
         practiceMode === "frequency_prediction"
@@ -1739,6 +1903,7 @@ window.addEventListener("keydown", (e) => {
         if (practiceTrial.startedAt === null) practiceTrial.startedAt = Date.now();
         practiceTrial.physicalPresses++;
       }
+      if (!sc.settling) playSwitchSound(true);
       sc.onSwitch();
       if (currentTab === "practice" && !activeOverlay) renderPracticeDisplay();
       updateLogCount();
@@ -1746,14 +1911,17 @@ window.addEventListener("keydown", (e) => {
   } else if (e.code === "Backspace") {
     e.preventDefault();
     if (e.repeat) return;
+    const sc = getActiveScanner();
+    const scanningRow0 = sc && (sc.r === 0 || (sc.state === "COL" && sc.r === 0));
+    const canSyncRow0 = !scanningRow0;
     if (currentTab === "practice" && !activeOverlay) {
       practiceEditor.backspace();
       renderPracticeDisplay();
-      refreshPracticeSuggestions({ immediateRow0: false });
+      refreshPracticeSuggestions({ immediateRow0: canSyncRow0 });
     } else {
       editor.backspace();
       renderEditor();
-      refreshSuggestions({ immediateRow0: false });
+      refreshSuggestions({ immediateRow0: canSyncRow0 });
     }
     updateLogCount();
   }
@@ -1833,6 +2001,9 @@ function bindSettingControl(el, getPatch) {
   }
 }
 
+bindSettingControl(dom.setAppTheme, (el) => ({ appTheme: el.value }));
+bindSettingControl(dom.setWriteLayout, (el) => ({ writeLayout: el.value }));
+bindSettingControl(dom.setSoundFeedback, (el) => ({ soundFeedback: el.value === "true" }));
 bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
 bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
 bindSettingControl(dom.setEditorFont, (el) => ({ editorFont: el.value }));
@@ -1908,6 +2079,7 @@ dom.btnSimSwitch.addEventListener("click", () => {
     if (practiceTrial.startedAt === null) practiceTrial.startedAt = Date.now();
     practiceTrial.physicalPresses++;
   }
+  if (sc && !sc.settling) playSwitchSound(true);
   sc?.onSwitch();
   if (currentTab === "practice" && !activeOverlay) renderPracticeDisplay();
   updateLogCount();
@@ -1956,6 +2128,29 @@ dom.statusAdaptive.addEventListener("click", () => {
   openOverlay("adaptive");
   dom.statusAdaptive.blur();
 });
+
+function updateFullscreenButton() {
+  if (!dom.btnFullscreen) return;
+  const isFs = Boolean(document.fullscreenElement);
+  dom.btnFullscreen.textContent = isFs ? "⛶ পূর্ণ স্ক্রিন বন্ধ" : "⛶ পূর্ণ স্ক্রিন";
+  dom.btnFullscreen.classList.toggle("is-caregiver-on", isFs);
+}
+
+dom.btnFullscreen?.addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch {
+    showFeedback("এই ব্রাউজারে পূর্ণ স্ক্রিন চালু করা যায়নি।", true);
+  }
+  updateFullscreenButton();
+  dom.btnFullscreen.blur();
+});
+
+document.addEventListener("fullscreenchange", updateFullscreenButton);
 
 dom.btnExportCsv.addEventListener("click", () => {
   const csv = logger.toCSV();
