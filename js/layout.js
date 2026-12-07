@@ -237,8 +237,8 @@ export const WRITE_CMD_PAGE_1 = [
   key("।", "।", "punct"),
   cmd("speak", "বলুন", { role: "speak", icon: "🔊" }),
   cmd("backspace", "মুছুন", { role: "danger", icon: "⌫" }),
-  key("?", "?", "punct"),
   cmd("page2", "আরও", { role: "page", icon: "➜" }),
+  key("?", "?", "punct"),
   cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "💬" }),
   cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
 ];
@@ -251,6 +251,15 @@ export const WRITE_CMD_PAGE_2 = [
   key("।", "।", "punct"),
 ];
 
+/**
+ * Frequency order provenance for Smart Write Page 1 (`WRITE_FREQ_PAGE_1`):
+ * 1. Base consonant rank derives from standard written Bangla frequency (Section 6.7),
+ *    with kar-signs extracted into the contextual Smart Kar Row so 26 consonants fit on Page 1.
+ * 2. Evaluated against raw corpus character counts in `tools/bn_corpus.txt` (where ম, ন lead due to
+ *    "আমি/আমার/আমাকে/মা"): KLM simulation across the 20 coverage sentences confirms that with
+ *    prediction ON, this residual prefix-first order (`ক র ব ম ন ত স ল`) is faster
+ *    (876.0s vs 901.0s) because high-frequency ম-words resolve directly from Row 0 predictions.
+ */
 export const WRITE_FREQ_PAGE_1 = [
   [
     key("ক", "ক", "consonant"),
@@ -506,9 +515,15 @@ export const PAGE_2_ALPHA_ROWS = [
 
 /**
  * Practice screen keyboard matrix supporting A (plain_alpha), B (frequency_only),
- * and C (frequency_prediction).
+ * and C (frequency_prediction) — aligned 1:1 with the Smart Write layout & Smart Kar Row
+ * so patient muscle memory transfers seamlessly between Write and Practice.
  */
-export function buildPracticeRows({ page = 1, suggestions = [], layoutMode = "frequency_prediction" } = {}) {
+export function buildPracticeRows({
+  page = 1,
+  suggestions = [],
+  layoutMode = "frequency_prediction",
+  signPreview = null,
+} = {}) {
   const isAlpha = layoutMode === "plain_alpha";
   const useSug = layoutMode === "frequency_prediction";
   const suggestionRow = useSug
@@ -518,16 +533,26 @@ export function buildPracticeRows({ page = 1, suggestions = [], layoutMode = "fr
         display: nfc(word),
       }))
     : [];
-  const bodyRows = isAlpha
-    ? (page === 2 ? PAGE_2_ALPHA_ROWS : PAGE_1_ALPHA_ROWS)
-    : (page === 2 ? PAGE_2_ROWS : PAGE_1_ROWS);
+  const pageRows = isAlpha
+    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)
+    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE : WRITE_FREQ_PAGE_1);
+
+  const canKar = Boolean(signPreview?.canAttachSign && signPreview?.signBase);
+  const canPostMark = Boolean(!canKar && signPreview?.canAttachMark && signPreview?.signBase);
+  const smartKarRows = canKar ? [buildSmartKarRow(signPreview.signBase, page)] : [];
+
+  let bodyRows = pageRows;
+  if (page === 2 && canPostMark) {
+    const markItems = buildPostMarkRow(signPreview.signBase);
+    bodyRows = [pageRows[0], pageRows[1], [...pageRows[2], ...markItems], pageRows[3]];
+  }
 
   const practiceRow6 = [
     cmd("practice_undo", "বাতিল", { role: "undo", icon: "↶" }),
     cmd("practice_reset", "নতুন করে", { role: "danger", icon: "↺" }),
     cmd("practice_complete", "সম্পন্ন", { role: "speak", icon: "✓" }),
     cmd("practice_next_sentence", "পরের বাক্য", { role: "action", icon: "⏭" }),
-    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "A সাধারণ" : layoutMode === "frequency_only" ? "B ফ্রিকোয়েন্সি" : "C +প্রেডিকশন"}`, {
+    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "A বর্ণানুক্রমিক" : layoutMode === "frequency_only" ? "B স্মার্ট ফ্রিকোয়েন্সি" : "C +প্রেডিকশন"}`, {
       role: "format",
     }),
     cmd("navigate", "ফিরুন", { target: "write", role: "page", icon: "↩" }),
@@ -535,7 +560,7 @@ export function buildPracticeRows({ page = 1, suggestions = [], layoutMode = "fr
     cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
   ];
 
-  return [suggestionRow, ...bodyRows, practiceRow6];
+  return [suggestionRow, ...smartKarRows, ...bodyRows, practiceRow6];
 }
 
 /**
@@ -638,18 +663,13 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
   const szLabels = { normal: "সাধারণ", thick: "পুরু", extra: "অতিরিক্ত পুরু" };
   const themeLabels = { dark: "ডার্ক স্লেট", day: "দিনের আলো", cream: "ক্রিম", contrast: "উচ্চ কনট্রাস্ট" };
   return [
-    // Row 0: Theme & Write keyboard layout
+    // Group 1 (Row 0): Appearance & Board
     [
-      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "ডার্ক"}`, { role: "format", icon: "🎨" }),
+      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "দিনের আলো"}`, { role: "format", icon: "🎨" }),
       cmd(
         "toggle_write_layout",
         `বিন্যাস: ${settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক (ক, খ, গ)" : "ফ্রিকোয়েন্সি (দ্রুত)"}`,
         { role: "action", icon: "⌨" }
-      ),
-      cmd(
-        "toggle_sound_feedback",
-        `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
-        { role: settings.soundFeedback ? "speak" : "nav", icon: "🔔" }
       ),
       cmd(
         "toggle_board_mode",
@@ -657,19 +677,28 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         { role: "action", icon: "🧩" }
       ),
     ],
-    // Row 1: Keyboard font family & size
+    // Group 1b (Row 1): Highlight & Switch Label
+    [
+      cmd("cycle_hl_theme", `হাইলাইট: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "format", icon: "✨" }),
+      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "format", icon: "▢" }),
+      cmd(
+        "toggle_session_label",
+        `সুইচ লেবেল: ${settings.sessionLabel === "foot" ? "পা (Foot)" : "হাত (Hand)"}`,
+        { role: "action", icon: "🎛" }
+      ),
+    ],
+    // Group 2 (Row 2-3): Keyboard & Editor Fonts
     [
       cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "format", icon: "Aa" }),
       cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "action" }),
       cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "action" }),
     ],
-    // Row 2: Typed text font family & size
     [
       cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "format", icon: "Aa" }),
       cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "action" }),
       cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "action" }),
     ],
-    // Row 3: Scan speed & adaptive speed
+    // Group 3 (Row 4): Scanning Speed & Adaptive
     [
       cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "speak", icon: "⚡" }),
       cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "undo", icon: "🐢" }),
@@ -680,23 +709,23 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         { role: adaptiveEnabled ? "speak" : "nav" }
       ),
     ],
-    // Row 4: Highlight colour, size, Hand/Foot label
+    // Group 4 (Row 5): Sound, Auto-Speak & Bangla Voice
     [
-      cmd("cycle_hl_theme", `হাইলাইট রঙ: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "format" }),
-      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "format" }),
       cmd(
-        "toggle_session_label",
-        `সুইচ লেবেল: ${settings.sessionLabel === "foot" ? "পা (Foot)" : "হাত (Hand)"}`,
-        { role: "action" }
+        "toggle_sound_feedback",
+        `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
+        { role: settings.soundFeedback ? "speak" : "nav", icon: "🔔" }
       ),
-    ],
-    // Row 5: Voice & Switch tester
-    [
+      cmd(
+        "toggle_auto_speak",
+        `শব্দ বলবে: ${settings.autoSpeakWord ? "চালু" : "বন্ধ"}`,
+        { role: settings.autoSpeakWord ? "speak" : "nav", icon: "🗣" }
+      ),
       cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "speak", icon: "🔊" }),
       cmd("test_voice", "ভয়েস পরীক্ষা", { role: "speak" }),
       cmd("test_switch", "সুইচ পরীক্ষা", { role: "export" }),
     ],
-    // Row 6: Global navigation (leave Settings by its own scanned Back item, Section 6.1)
+    // Global navigation
     [
       cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
       cmd("menu", "মেনু", { role: "nav", icon: "☰" }),

@@ -55,10 +55,11 @@ export const DEFAULT_SETTINGS = {
   baselineSelMs: null,
   baseline: null,              // { baseSelMs, baseRatio, baseDwellMs, errors, sampleCount }
   sessionLabel: "hand",        // "hand" | "foot" (label only; hardware ORs both to SPACE)
-  appTheme: "dark",            // "dark" | "day" | "cream" | "contrast"
+  appTheme: "day",             // Warm Day Mode default for bedside eye comfort
   writeLayout: "frequency",    // "frequency" | "alphabetical"
   boardMode: "full",           // "full" | "simple" (bedside clutter-free mode)
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
+  autoSpeakWord: false,        // Optional: automatically speak completed words in Write mode
   kbdFont: "Noto Sans Bengali",
   kbdFontSize: 28,
   editorFont: "Noto Sans Bengali",
@@ -141,10 +142,11 @@ export function sanitizeSettings(raw) {
     baselineSelMs: baseSel,
     baseline,
     sessionLabel: raw.sessionLabel === "foot" ? "foot" : "hand",
-    appTheme: APP_THEMES[raw.appTheme] ? raw.appTheme : "dark",
+    appTheme: APP_THEMES[raw.appTheme] ? raw.appTheme : DEFAULT_SETTINGS.appTheme,
     writeLayout: raw.writeLayout === "alphabetical" ? "alphabetical" : "frequency",
     boardMode: raw.boardMode === "simple" ? "simple" : "full",
     soundFeedback: Boolean(raw.soundFeedback),
+    autoSpeakWord: Boolean(raw.autoSpeakWord),
     kbdFont: validFont(raw.kbdFont),
     kbdFontSize: clamp(raw.kbdFontSize, 18, 44, DEFAULT_SETTINGS.kbdFontSize),
     editorFont: validFont(raw.editorFont),

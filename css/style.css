@@ -192,7 +192,27 @@ body[data-theme="day"] .scan-row.scan-row-active,
 body[data-theme="cream"] .scan-row.scan-row-active,
 body[data-theme="day"] .phrase-cat-col.scan-row-active,
 body[data-theme="cream"] .phrase-cat-col.scan-row-active {
-  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.35), 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+body[data-theme="day"] .nav-tab:not(.is-active):hover,
+body[data-theme="cream"] .nav-tab:not(.is-active):hover,
+body[data-theme="day"] .btn-utility:hover,
+body[data-theme="cream"] .btn-utility:hover {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+body[data-theme="day"] .nav-tab.is-active,
+body[data-theme="cream"] .nav-tab.is-active {
+  background: #0ea5e9;
+  color: #082f49;
+  border-color: #0284c7;
+}
+
+body[data-theme="day"] .editor-card,
+body[data-theme="cream"] .editor-card {
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
 }
 
 body[data-theme="day"] .status-pill--btn,
@@ -293,7 +313,7 @@ button {
   transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.nav-tab:hover {
+.nav-tab:not(.is-active):hover {
   color: var(--text-primary);
   background: #334155;
 }
@@ -559,8 +579,8 @@ button {
   align-items: center;
   justify-content: center;
   min-height: 36px;
-  background: rgba(15, 23, 42, 0.45);
-  border: 1px dashed #475569;
+  background: var(--panel-inner-bg);
+  border: 1px dashed var(--border-subtle);
   color: var(--text-dim);
   font-size: 13px;
 }
@@ -1003,6 +1023,43 @@ button {
 .preview-editor-sample {
   font-family: var(--editor-font);
   font-size: var(--editor-size);
+}
+
+.settings-groups-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.settings-group-card {
+  background: var(--panel-inner-bg);
+  border: 1px solid var(--border-subtle);
+  border-top: 3px solid var(--title-accent);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-group-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--title-accent);
+  letter-spacing: 0.01em;
+}
+
+.settings-group-fields {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+.ctrl-inline-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
 .settings-controls-grid {

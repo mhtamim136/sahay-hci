@@ -134,9 +134,9 @@
           </div>
           <div class="practice-top-controls">
             <select id="practice-mode-select" class="cg-select" title="পরীক্ষার মোড (A / B / C)">
-              <option value="plain_alpha">A: সাধারণ বর্ণানুক্রমিক</option>
-              <option value="frequency_only">B: ফ্রিকোয়েন্সি বিন্যাস</option>
-              <option value="frequency_prediction" selected>C: ফ্রিকোয়েন্সি + প্রেডিকশন</option>
+              <option value="plain_alpha">A: স্মার্ট বর্ণানুক্রমিক (ক, খ, গ)</option>
+              <option value="frequency_only">B: স্মার্ট ফ্রিকোয়েন্সি (প্রেডিকশন ছাড়া)</option>
+              <option value="frequency_prediction" selected>C: স্মার্ট ফ্রিকোয়েন্সি + প্রেডিকশন</option>
             </select>
             <select id="practice-sentence-select" class="cg-select" title="লক্ষ্য বাক্য নির্বাচন"></select>
             <button id="btn-practice-reset" class="btn-utility" type="button" tabindex="-1">↺ নতুন করে</button>
@@ -178,7 +178,7 @@
         <div class="preview-grid">
           <div class="preview-card">
             <span class="preview-label">কিবোর্ডের অক্ষরের প্রিভিউ (<span id="lbl-kbd-font-meta"></span>)</span>
-            <div id="preview-kbd-sample" class="preview-kbd-sample">কা র কে ক ন কি ক্ ত ক্ষ স্ত্রী</div>
+            <div id="preview-kbd-sample" class="preview-kbd-sample">ক র ব ম ন ত স ল ক্ষ স্ত্রী</div>
           </div>
           <div class="preview-card preview-card--paper">
             <span class="preview-label">লেখার অক্ষরের প্রিভিউ (<span id="lbl-editor-font-meta"></span>)</span>
@@ -186,85 +186,114 @@
           </div>
         </div>
 
-        <!-- Direct Pointer Controls (for Caregiver / quick adjustment) -->
-        <div class="settings-controls-grid">
-          <label class="ctrl-item">
-            <span>রঙের থিম (Theme)</span>
-            <select id="set-app-theme" class="cg-select">
-              <option value="dark">ডার্ক স্লেট (Dark Slate)</option>
-              <option value="day">দিনের আলো (Warm Day Mode)</option>
-              <option value="cream">চোখ-সহনীয় ক্রিম (Soft Cream)</option>
-              <option value="contrast">উচ্চ কনট্রাস্ট (High Contrast)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>কিবোর্ড বিন্যাস (Write)</span>
-            <select id="set-write-layout" class="cg-select">
-              <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
-              <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই... ক খ গ)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>বোর্ড মোড (রোগী সুবিধা)</span>
-            <select id="set-board-mode" class="cg-select">
-              <option value="full">সম্পূর্ণ (সব টুল — ডিফল্ট)</option>
-              <option value="simple">সহজ বেডসাইড (ডাকুন সহ, কম ভিড়)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>সুইচ চাপার শব্দ (Audio Beep)</span>
-            <select id="set-sound-feedback" class="cg-select">
-              <option value="false">বন্ধ</option>
-              <option value="true">চালু (হালকা বিপ)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>কিবোর্ড ফন্ট</span>
-            <select id="set-kbd-font" class="cg-select"></select>
-          </label>
-          <label class="ctrl-item">
-            <span>কিবোর্ড আকার (<span id="val-kbd-size">28</span>px)</span>
-            <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
-          </label>
-          <label class="ctrl-item">
-            <span>লেখার ফন্ট</span>
-            <select id="set-editor-font" class="cg-select"></select>
-          </label>
-          <label class="ctrl-item">
-            <span>লেখার আকার (<span id="val-editor-size">28</span>px)</span>
-            <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
-          </label>
-          <label class="ctrl-item">
-            <span>স্ক্যান গতি (<span id="val-dwell">1000</span> ms)</span>
-            <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
-          </label>
-          <label class="ctrl-item">
-            <span>হাইলাইট রঙ</span>
-            <select id="set-hl-theme" class="cg-select">
-              <option value="amber">সোনালি হলুদ (Amber)</option>
-              <option value="cyan">উজ্জ্বল নীল (Cyan)</option>
-              <option value="coral">গোলাপি-কমলা (Coral)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>হাইলাইট বর্ডার</span>
-            <select id="set-hl-size" class="cg-select">
-              <option value="normal">সাধারণ (3px)</option>
-              <option value="thick">পুরু (4px)</option>
-              <option value="extra">অতিরিক্ত পুরু (6px)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>সেশন সুইচ লেবেল (শুধু লগ)</span>
-            <select id="set-session-label" class="cg-select">
-              <option value="hand">হাত (Hand switch)</option>
-              <option value="foot">পা (Foot pedal)</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>বাংলা ভয়েস (TTS)</span>
-            <select id="set-voice" class="cg-select"></select>
-          </label>
+        <!-- Grouped Pointer Controls (4 clear sections for Caregiver / quick adjustment) -->
+        <div class="settings-groups-grid">
+          <div class="settings-group-card">
+            <h3 class="settings-group-title">🎨 দৃশ্য, থিম ও বোর্ড</h3>
+            <div class="settings-group-fields">
+              <label class="ctrl-item">
+                <span>রঙের থিম (Theme)</span>
+                <select id="set-app-theme" class="cg-select">
+                  <option value="day">দিনের আলো (Warm Day — ডিফল্ট)</option>
+                  <option value="cream">চোখ-সহনীয় ক্রিম (Soft Cream)</option>
+                  <option value="dark">ডার্ক স্লেট (Dark Slate)</option>
+                  <option value="contrast">উচ্চ কনট্রাস্ট (High Contrast)</option>
+                </select>
+              </label>
+              <label class="ctrl-item">
+                <span>কিবোর্ড বিন্যাস (Write)</span>
+                <select id="set-write-layout" class="cg-select">
+                  <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
+                  <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই... ক খ গ)</option>
+                </select>
+              </label>
+              <label class="ctrl-item">
+                <span>বোর্ড মোড (রোগী সুবিধা)</span>
+                <select id="set-board-mode" class="cg-select">
+                  <option value="full">সম্পূর্ণ (সব টুল — ডিফল্ট)</option>
+                  <option value="simple">সহজ বেডসাইড (ডাকুন সহ, কম ভিড়)</option>
+                </select>
+              </label>
+              <label class="ctrl-item">
+                <span>হাইলাইট রঙ ও বর্ডার</span>
+                <div class="ctrl-inline-pair">
+                  <select id="set-hl-theme" class="cg-select">
+                    <option value="amber">সোনালি হলুদ</option>
+                    <option value="cyan">উজ্জ্বল নীল</option>
+                    <option value="coral">গোলাপি-কমলা</option>
+                  </select>
+                  <select id="set-hl-size" class="cg-select">
+                    <option value="normal">সাধারণ (3px)</option>
+                    <option value="thick">পুরু (4px)</option>
+                    <option value="extra">অতিরিক্ত (6px)</option>
+                  </select>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group-card">
+            <h3 class="settings-group-title">🔤 অক্ষর ও ফন্ট</h3>
+            <div class="settings-group-fields">
+              <label class="ctrl-item">
+                <span>কিবোর্ড ফন্ট</span>
+                <select id="set-kbd-font" class="cg-select"></select>
+              </label>
+              <label class="ctrl-item">
+                <span>কিবোর্ড আকার (<span id="val-kbd-size">28</span>px)</span>
+                <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
+              </label>
+              <label class="ctrl-item">
+                <span>লেখার ফন্ট</span>
+                <select id="set-editor-font" class="cg-select"></select>
+              </label>
+              <label class="ctrl-item">
+                <span>লেখার আকার (<span id="val-editor-size">28</span>px)</span>
+                <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group-card">
+            <h3 class="settings-group-title">⏱ স্ক্যান গতি ও সুইচ</h3>
+            <div class="settings-group-fields">
+              <label class="ctrl-item">
+                <span>স্ক্যান গতি (<span id="val-dwell">1000</span> ms)</span>
+                <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
+              </label>
+              <label class="ctrl-item">
+                <span>সেশন সুইচ লেবেল (শুধু লগ)</span>
+                <select id="set-session-label" class="cg-select">
+                  <option value="hand">হাত (Hand switch)</option>
+                  <option value="foot">পা (Foot pedal)</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group-card">
+            <h3 class="settings-group-title">🔊 শব্দ ও বাংলা ভয়েস</h3>
+            <div class="settings-group-fields">
+              <label class="ctrl-item">
+                <span>সুইচ চাপার শব্দ (Audio Beep)</span>
+                <select id="set-sound-feedback" class="cg-select">
+                  <option value="false">বন্ধ</option>
+                  <option value="true">চালু (হালকা বিপ)</option>
+                </select>
+              </label>
+              <label class="ctrl-item">
+                <span>শব্দ সম্পন্ন হলে ভয়েসে বলবে</span>
+                <select id="set-auto-speak" class="cg-select">
+                  <option value="false">বন্ধ (শুধু 'বলুন' চাপলে)</option>
+                  <option value="true">চালু (প্রতিটি শব্দ শেষে বলবে)</option>
+                </select>
+              </label>
+              <label class="ctrl-item">
+                <span>বাংলা ভয়েস (TTS)</span>
+                <select id="set-voice" class="cg-select"></select>
+              </label>
+            </div>
+          </div>
         </div>
 
         <!-- Scannable Single-Switch Settings Grid -->

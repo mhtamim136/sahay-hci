@@ -73,30 +73,42 @@ run("Editor.getSignPreviewState returns dynamic consonant clusters and valid mar
   });
 });
 
-run("Storage supports 4 themes, writeLayout, and soundFeedback defaults safely", () => {
-  assert.equal(DEFAULT_SETTINGS.appTheme, "dark");
+run("Storage supports 4 themes (day default), writeLayout, autoSpeakWord, and soundFeedback defaults safely", () => {
+  assert.equal(DEFAULT_SETTINGS.appTheme, "day");
   assert.equal(DEFAULT_SETTINGS.writeLayout, "frequency");
+  assert.equal(DEFAULT_SETTINGS.boardMode, "full");
   assert.equal(DEFAULT_SETTINGS.soundFeedback, false);
+  assert.equal(DEFAULT_SETTINGS.autoSpeakWord, false);
   assert.deepEqual(Object.keys(APP_THEMES), ["dark", "day", "cream", "contrast"]);
 
   const s = sanitizeSettings({
-    appTheme: "day",
+    appTheme: "dark",
     writeLayout: "alphabetical",
+    boardMode: "simple",
     soundFeedback: true,
+    autoSpeakWord: true,
   });
-  assert.equal(s.appTheme, "day");
+  assert.equal(s.appTheme, "dark");
   assert.equal(s.writeLayout, "alphabetical");
+  assert.equal(s.boardMode, "simple");
   assert.equal(s.soundFeedback, true);
+  assert.equal(s.autoSpeakWord, true);
 
-  const fallback = sanitizeSettings({ appTheme: "unknown", writeLayout: "weird" });
-  assert.equal(fallback.appTheme, "dark");
+  const fallback = sanitizeSettings({ appTheme: "unknown", writeLayout: "weird", boardMode: "x" });
+  assert.equal(fallback.appTheme, "day");
   assert.equal(fallback.writeLayout, "frequency");
+  assert.equal(fallback.boardMode, "full");
 });
 
-run("Write supports alphabetical layout and Practice includes single-switch Reset", () => {
+run("Write & Practice align on Smart Kar Row, Page 2 is closer (Col 4), and Settings include auto-speak", () => {
   const alphaWrite = buildWriteRows({ page: 1, suggestions: [], writeLayout: "alphabetical" });
   assert.equal(alphaWrite[1][0].output, PAGE_1_ALPHA_ROWS[0][0].output); // অ
   assert.equal(alphaWrite[2][2].output, "ক");
+
+  // আরও (page2) sits at Col 4 (before ?) on Page 1 Command Row
+  const freqWrite = buildWriteRows({ page: 1, suggestions: [] });
+  assert.equal(freqWrite[5][4].cmd, "page2");
+  assert.equal(freqWrite[5][5].output, "?");
 
   const sRows = buildSettingsRows({
     settings: DEFAULT_SETTINGS,
@@ -109,10 +121,21 @@ run("Write supports alphabetical layout and Practice includes single-switch Rese
   assert.ok(cmds.includes("toggle_write_layout"));
   assert.ok(cmds.includes("toggle_board_mode"));
   assert.ok(cmds.includes("toggle_sound_feedback"));
+  assert.ok(cmds.includes("toggle_auto_speak"));
   assert.equal(cmds.includes("caregiver_mode"), false);
 
-  const pRows = buildPracticeRows({ page: 1, suggestions: [], layoutMode: "frequency_prediction" });
-  assert.ok(pRows[pRows.length - 1].some((c) => c.cmd === "practice_reset"));
+  const ed = new Editor();
+  ed.insertChar("ক", "consonant");
+  const pRowsWithKar = buildPracticeRows({
+    page: 1,
+    suggestions: ["করছে"],
+    layoutMode: "frequency_prediction",
+    signPreview: ed.getSignPreviewState(),
+  });
+  assert.equal(pRowsWithKar[1].some((k) => k.display === "কা"), true);
+  assert.equal(pRowsWithKar[2][0].output, "ক");
+  assert.ok(pRowsWithKar[pRowsWithKar.length - 1].some((c) => c.cmd === "practice_reset"));
+  assert.equal(pRowsWithKar.flat().some((k) => (k.display || "").includes("\u25CC")), false);
 });
 
 run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC), and supports bedside simple mode", () => {

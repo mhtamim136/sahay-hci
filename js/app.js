@@ -27,6 +27,7 @@ import {
 import {
   COVERAGE_20_SENTENCES,
   predictKlmSentence,
+  predictSmartWriteKlmSentence,
   computeTrialMetrics,
   verifySentenceCoverage,
 } from "./evaluation.js";
@@ -71,6 +72,7 @@ let pendingRow0Render = false;
 let pendingOverlayRows = null;
 let pendingTabRebuild = false;
 let lastWriteSig = "";
+let lastPracticeSig = "";
 
 let phraseCategories = [];
 let activePhraseCatId = "needs";
@@ -156,6 +158,7 @@ const dom = {
   setWriteLayout: document.getElementById("set-write-layout"),
   setBoardMode: document.getElementById("set-board-mode"),
   setSoundFeedback: document.getElementById("set-sound-feedback"),
+  setAutoSpeak: document.getElementById("set-auto-speak"),
   setKbdFont: document.getElementById("set-kbd-font"),
   setKbdSize: document.getElementById("set-kbd-size"),
   valKbdSize: document.getElementById("val-kbd-size"),
@@ -296,28 +299,40 @@ function playSwitchSound(accepted = true) {
   }
 }
 
-function playAlertChime() {
+function playAlertChime(repeats = 1) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!audioCtx) audioCtx = new Ctx();
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     const now = audioCtx.currentTime;
-    [784, 988, 784].forEach((freq, idx) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.14, now + idx * 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now + idx * 0.16);
-      osc.stop(now + idx * 0.16 + 0.15);
-    });
+    const cycles = Math.max(1, Number(repeats) || 1);
+    for (let r = 0; r < cycles; r++) {
+      const cycleStart = now + r * 0.62;
+      [784, 988, 784].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        const start = cycleStart + idx * 0.14;
+        gain.gain.setValueAtTime(0.16, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.13);
+      });
+    }
   } catch {
     // Ignore audio errors on restricted devices
   }
+}
+
+function maybeSpeakCompletedWord(word) {
+  if (!settings.autoSpeakWord) return;
+  const clean = normalizeBangla(word || "").trim();
+  if (!clean) return;
+  tts.speak(clean);
 }
 
 function applyVisualSettings(s) {
@@ -416,10 +431,11 @@ function syncSettingsControls() {
   if (dom.lblEditorFontMeta) {
     dom.lblEditorFontMeta.textContent = `${settings.editorFont}, ${settings.editorFontSize}px`;
   }
-  if (dom.setAppTheme) dom.setAppTheme.value = settings.appTheme || "dark";
+  if (dom.setAppTheme) dom.setAppTheme.value = settings.appTheme || "day";
   if (dom.setWriteLayout) dom.setWriteLayout.value = settings.writeLayout || "frequency";
   if (dom.setBoardMode) dom.setBoardMode.value = settings.boardMode || "full";
   if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
+  if (dom.setAutoSpeak) dom.setAutoSpeak.value = settings.autoSpeakWord ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
   if (dom.valKbdSize) dom.valKbdSize.textContent = String(settings.kbdFontSize);
@@ -1063,16 +1079,18 @@ function resetPracticeTrial({ hideBanner = true } = {}) {
 
 function getPracticeKlmCache() {
   const target = getCurrentTargetSentence();
-  const est = predictKlmSentence({
+  const est = predictSmartWriteKlmSentence({
     sentence: target,
-    layoutMode: practiceMode,
+    writeLayout: practiceMode === "plain_alpha" ? "alphabetical" : "frequency",
+    usePrediction: practiceMode === "frequency_prediction",
     words: lexicon.words,
     bigram: lexicon.bigram,
     dwellMs: settings.dwellMs,
   });
-  const plainEst = predictKlmSentence({
+  const plainEst = predictSmartWriteKlmSentence({
     sentence: target,
-    layoutMode: "plain_alpha",
+    writeLayout: "alphabetical",
+    usePrediction: false,
     words: lexicon.words,
     bigram: lexicon.bigram,
     dwellMs: settings.dwellMs,
@@ -1127,7 +1145,14 @@ function renderPracticeDisplay() {
   ].join("");
 }
 
-function refreshPracticeSuggestions({ immediateRow0 = false } = {}) {
+function getPracticeStructSignature(preview) {
+  const karActive = Boolean(preview?.canAttachSign && preview?.signBase);
+  const postMarkActive = Boolean(practicePage === 2 && !karActive && preview?.canAttachMark && preview?.signBase);
+  const base = karActive || postMarkActive ? preview.signBase : "";
+  return `${practicePage}:${karActive}:${postMarkActive}:${base}:${practiceMode}`;
+}
+
+function refreshPracticeSuggestions({ immediateRow0 = false, immediateGrid = false } = {}) {
   practiceSuggestions =
     practiceMode === "frequency_prediction"
       ? suggestLocal(
@@ -1138,13 +1163,29 @@ function refreshPracticeSuggestions({ immediateRow0 = false } = {}) {
           5
         )
       : [];
+  const signPreview = practiceEditor.getSignPreviewState();
+  const nextSig = getPracticeStructSignature(signPreview);
+  const structChanged = nextSig !== lastPracticeSig;
   const nextRows = buildPracticeRows({
     page: practicePage,
     suggestions: practiceSuggestions,
     layoutMode: practiceMode,
+    signPreview,
   });
   if (currentTab === "practice" && tabScanner) {
     tabScanner.setRows(nextRows);
+    if (structChanged) {
+      if (immediateGrid) {
+        const builtRows = buildActiveTabView("practice");
+        tabScanner.setRows(builtRows);
+        if (immediateGrid === "restart" && !caregiverMode && !activeOverlay) {
+          tabScanner.start();
+        }
+      } else {
+        pendingTabRebuild = true;
+      }
+      return;
+    }
     updateDynamicSignKeys(tabGrid, nextRows, practiceEditor);
   }
   if (immediateRow0 && currentTab === "practice" && tabGrid.rowEls[0]) {
@@ -1217,6 +1258,7 @@ function handleSelectItem(item, meta) {
   const targetEd = inPractice ? practiceEditor : editor;
 
   if (item.kind === "char") {
+    const prevWasSugSpace = !inPractice && targetEd._lastWasSugSpace;
     const res = targetEd.insertChar(item.output, item.charType, meta.selectionId);
     if (!res.ok) {
       playSwitchSound(false);
@@ -1225,12 +1267,17 @@ function handleSelectItem(item, meta) {
       playSwitchSound(true);
       practiceTrial.selectedItems++;
       renderPracticeDisplay();
-      refreshPracticeSuggestions({ immediateRow0: true });
+      refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       if (normalizeBangla(practiceEditor.getPlainText().trim()) === normalizeBangla(getCurrentTargetSentence().trim())) {
         completePracticeTrial();
       }
     } else {
       playSwitchSound(true);
+      if ((item.output === "।" || item.output === "?") && !prevWasSugSpace) {
+        const beforePunct = targetEd.getPlainText().slice(0, -item.output.length).trim();
+        const lastWord = beforePunct ? beforePunct.split(/\s+/).pop() : "";
+        maybeSpeakCompletedWord(lastWord);
+      }
       renderEditor();
       refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       recordTypingSelectionForAdaptive("char", meta);
@@ -1243,11 +1290,12 @@ function handleSelectItem(item, meta) {
     if (inPractice) {
       practiceTrial.selectedItems++;
       renderPracticeDisplay();
-      refreshPracticeSuggestions({ immediateRow0: true });
+      refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       if (normalizeBangla(practiceEditor.getPlainText().trim()) === normalizeBangla(getCurrentTargetSentence().trim())) {
         completePracticeTrial();
       }
     } else {
+      maybeSpeakCompletedWord(item.word);
       renderEditor();
       refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       recordTypingSelectionForAdaptive("suggestion", meta);
@@ -1262,8 +1310,9 @@ function handleSelectItem(item, meta) {
       if (inPractice) {
         practiceTrial.selectedItems++;
         renderPracticeDisplay();
-        refreshPracticeSuggestions({ immediateRow0: true });
+        refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       } else {
+        maybeSpeakCompletedWord(targetEd.getPrevWord());
         renderEditor();
         refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
         recordTypingSelectionForAdaptive("space", meta);
@@ -1274,7 +1323,7 @@ function handleSelectItem(item, meta) {
       targetEd.backspace();
       if (inPractice) {
         renderPracticeDisplay();
-        refreshPracticeSuggestions({ immediateRow0: true });
+        refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       } else {
         renderEditor();
         refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
@@ -1288,7 +1337,7 @@ function handleSelectItem(item, meta) {
         showFeedback("পূর্বাবস্থায় ফেরার মতো কিছু নেই।", false);
       } else if (inPractice) {
         renderPracticeDisplay();
-        refreshPracticeSuggestions({ immediateRow0: true });
+        refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
         showFeedback("আগের অবস্থায় ফিরে এসেছে (Undo)।");
       } else {
         renderEditor();
@@ -1307,7 +1356,12 @@ function handleSelectItem(item, meta) {
         } else {
           pendingTabRebuild = true;
           tabScanner?.setRows(
-            buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+            buildPracticeRows({
+              page: practicePage,
+              suggestions: practiceSuggestions,
+              layoutMode: practiceMode,
+              signPreview: practiceEditor.getSignPreviewState(),
+            })
           );
         }
       } else {
@@ -1338,7 +1392,12 @@ function handleSelectItem(item, meta) {
         } else {
           pendingTabRebuild = true;
           tabScanner?.setRows(
-            buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+            buildPracticeRows({
+              page: practicePage,
+              suggestions: practiceSuggestions,
+              layoutMode: practiceMode,
+              signPreview: practiceEditor.getSignPreviewState(),
+            })
           );
         }
       } else {
@@ -1361,9 +1420,14 @@ function handleSelectItem(item, meta) {
       return "continue";
 
     case "quick_call": {
-      playAlertChime();
-      tts.speak("দয়া করে একটু কাছে আসুন, আমার সহায়তা প্রয়োজন।");
-      showFeedback("🔔 সাহায্যের ডাক পাঠানো হয়েছে — দয়া করে কাছে আসুন!", true);
+      const hasVoice = tts.getStatusSummary().hasBanglaVoice;
+      playAlertChime(hasVoice ? 1 : 3);
+      if (hasVoice) {
+        tts.speak("দয়া করে একটু কাছে আসুন, আমার সহায়তা প্রয়োজন।");
+        showFeedback("🔔 সাহায্যের ডাক ও কণ্ঠ পাঠানো হয়েছে — দয়া করে কাছে আসুন!", true);
+      } else {
+        showFeedback("🔔 বাংলা ভয়েস নেই — ৩ বার সতর্কতা রিং বাজানো হয়েছে! দয়া করে কাছে আসুন।", true);
+      }
       return "continue";
     }
 
@@ -1390,7 +1454,12 @@ function handleSelectItem(item, meta) {
       } else {
         pendingTabRebuild = true;
         tabScanner?.setRows(
-          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+          buildPracticeRows({
+            page: practicePage,
+            suggestions: practiceSuggestions,
+            layoutMode: practiceMode,
+            signPreview: practiceEditor.getSignPreviewState(),
+          })
         );
       }
       showFeedback("অনুশীলন বাক্যটি নতুন করে শুরু হয়েছে।");
@@ -1406,7 +1475,12 @@ function handleSelectItem(item, meta) {
       } else {
         pendingTabRebuild = true;
         tabScanner?.setRows(
-          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+          buildPracticeRows({
+            page: practicePage,
+            suggestions: practiceSuggestions,
+            layoutMode: practiceMode,
+            signPreview: practiceEditor.getSignPreviewState(),
+          })
         );
       }
       return "continue";
@@ -1425,7 +1499,12 @@ function handleSelectItem(item, meta) {
       } else {
         pendingTabRebuild = true;
         tabScanner?.setRows(
-          buildPracticeRows({ page: practicePage, suggestions: practiceSuggestions, layoutMode: practiceMode })
+          buildPracticeRows({
+            page: practicePage,
+            suggestions: practiceSuggestions,
+            layoutMode: practiceMode,
+            signPreview: practiceEditor.getSignPreviewState(),
+          })
         );
       }
       showFeedback(`পরীক্ষার মোড পরিবর্তন: ${practiceMode}`);
@@ -1577,6 +1656,7 @@ function handleSelectItem(item, meta) {
     case "toggle_write_layout":
     case "toggle_board_mode":
     case "toggle_sound_feedback":
+    case "toggle_auto_speak":
     case "cycle_kbd_font":
     case "kbd_size_down":
     case "kbd_size_up":
@@ -1602,6 +1682,8 @@ function handleSelectItem(item, meta) {
         updateSettings({ boardMode: nextBoard }, opts);
       } else if (item.cmd === "toggle_sound_feedback") {
         updateSettings({ soundFeedback: !settings.soundFeedback }, opts);
+      } else if (item.cmd === "toggle_auto_speak") {
+        updateSettings({ autoSpeakWord: !settings.autoSpeakWord }, opts);
       } else if (item.cmd === "cycle_kbd_font") {
         updateSettings({ kbdFont: cycleOption(settings.kbdFont, fontIds) }, opts);
       } else if (item.cmd === "kbd_size_down") {
@@ -1860,14 +1942,21 @@ function buildActiveTabView(tabId) {
             5
           )
         : [];
+    const signPreview = practiceEditor.getSignPreviewState();
+    lastPracticeSig = getPracticeStructSignature(signPreview);
+    dom.practiceKeyboardRows?.closest(".keyboard-panel")?.classList.toggle(
+      "has-smart-kar",
+      Boolean(signPreview.canAttachSign && signPreview.signBase)
+    );
     rows = buildPracticeRows({
       page: practicePage,
       suggestions: practiceSuggestions,
       layoutMode: practiceMode,
+      signPreview,
     });
     tabGrid = renderGrid(dom.practiceKeyboardRows, rows, {
       isWrite: true,
-      signPreview: practiceEditor.getSignPreviewState(),
+      signPreview,
     });
     if (tabGrid.rowEls[0] && rows[0].length === 0) {
       tabGrid.rowEls[0].textContent =
@@ -2007,7 +2096,10 @@ window.addEventListener("keydown", (e) => {
     if (currentTab === "practice" && !activeOverlay) {
       practiceEditor.backspace();
       renderPracticeDisplay();
-      refreshPracticeSuggestions({ immediateRow0: canSyncRow0 });
+      refreshPracticeSuggestions({
+        immediateRow0: canSyncRow0,
+        immediateGrid: sc && !sc.paused && !sc.asleep ? "restart" : true,
+      });
     } else {
       editor.backspace();
       renderEditor();
@@ -2095,6 +2187,7 @@ bindSettingControl(dom.setAppTheme, (el) => ({ appTheme: el.value }));
 bindSettingControl(dom.setWriteLayout, (el) => ({ writeLayout: el.value }));
 bindSettingControl(dom.setBoardMode, (el) => ({ boardMode: el.value }));
 bindSettingControl(dom.setSoundFeedback, (el) => ({ soundFeedback: el.value === "true" }));
+bindSettingControl(dom.setAutoSpeak, (el) => ({ autoSpeakWord: el.value === "true" }));
 bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
 bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
 bindSettingControl(dom.setEditorFont, (el) => ({ editorFont: el.value }));
@@ -2118,13 +2211,14 @@ dom.practiceModeSelect?.addEventListener("change", () => {
 dom.practiceSentenceSelect?.addEventListener("change", () => {
   practiceSentenceIdx = Number(dom.practiceSentenceSelect.value) || 0;
   resetPracticeTrial();
-  refreshPracticeSuggestions({ immediateRow0: true });
+  refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: true });
   if (!caregiverMode) tabScanner?.start();
   dom.practiceSentenceSelect.blur();
 });
 
 dom.btnPracticeReset?.addEventListener("click", () => {
   resetPracticeTrial();
+  refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: true });
   if (!caregiverMode) tabScanner?.start();
   dom.btnPracticeReset.blur();
 });
