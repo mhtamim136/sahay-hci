@@ -198,7 +198,10 @@ const SMART_KAR_DEFS_P1 = [
   { out: "\u09C1", type: "sign" },
   { out: "\u09C7", type: "sign" },
   { out: "\u09CB", type: "sign" },
-  { out: "\u09CD", type: "hasanta" },
+  { out: "\u09CD\u09AF", type: "fola", hint: "য-ফলা" },
+  { out: "\u09CD\u09B0", type: "fola", hint: "র-ফলা" },
+  { out: "\u09CD\u09AC", type: "fola", hint: "ব-ফলা" },
+  { out: "\u09CD", type: "hasanta", hint: "যুক্ত" },
   { out: "\u0982", type: "post_mark" },
 ];
 
@@ -207,6 +210,10 @@ const SMART_KAR_DEFS_P2 = [
   { out: "\u09C3", type: "sign" },
   { out: "\u09C8", type: "sign" },
   { out: "\u09CC", type: "sign" },
+  { out: "\u09CD\u09AF", type: "fola", hint: "য-ফলা" },
+  { out: "\u09CD\u09B0", type: "fola", hint: "র-ফলা" },
+  { out: "\u09CD\u09AC", type: "fola", hint: "ব-ফলা" },
+  { out: "\u09CD", type: "hasanta", hint: "যুক্ত" },
   { out: "\u0983", type: "post_mark" },
   { out: "\u0981", type: "chandrabindu" },
 ];
@@ -219,6 +226,7 @@ export function buildSmartKarRow(signBase, page = 1) {
     output: nfc(d.out),
     display: nfc(signBase + d.out),
     charType: d.type,
+    hint: d.hint || "",
     isSmartKar: true,
   }));
 }

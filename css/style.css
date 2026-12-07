@@ -563,6 +563,7 @@ button {
 }
 
 .scan-row--smart-kar {
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
   background: rgba(14, 165, 233, 0.14);
   border-color: rgba(56, 189, 248, 0.45);
 }
@@ -572,6 +573,34 @@ button {
   color: #0c4a6e;
   border-color: #38bdf8;
   font-weight: 700;
+  flex-direction: column;
+  gap: 0;
+  line-height: 1.05;
+  padding: 2px 3px;
+}
+
+.scan-key--kar-dynamic.scan-key--fola,
+.scan-key--kar-dynamic.scan-key--hasanta {
+  background: #d8f0fe;
+  border-color: #0284c7;
+}
+
+body[data-theme="contrast"] .scan-key--kar-dynamic.scan-key--fola,
+body[data-theme="contrast"] .scan-key--kar-dynamic.scan-key--hasanta {
+  background: #075985;
+  border-color: #7dd3fc;
+}
+
+.kar-main {
+  font-size: 0.96em;
+  line-height: 1.05;
+}
+
+.kar-hint {
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.8;
+  line-height: 1;
 }
 
 .scan-row.is-empty-placeholder {

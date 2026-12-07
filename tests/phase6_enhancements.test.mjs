@@ -146,14 +146,18 @@ run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC)
   assert.equal(emptyRows.flat().some((k) => (k.display || "").includes("\u25CC")), false);
   assert.equal(emptyRows.flat().some((k) => k.isSmartKar), false);
 
-  // Type ব -> Smart Kar Row inserts cleanly at Row 1 with বা, বি, বী, বু, বে, বো, ব্, বং
+  // Type ব -> Smart Kar Row inserts cleanly at Row 1 with vowel signs, 1-tap য/র/ব-ফলা, যুক্ত (্), and বং
   ed.insertChar("ব", "consonant");
   const afterB = buildWriteRows({ page: 1, suggestions: ["ব্যথা"], signPreview: ed.getSignPreviewState() });
   assert.equal(afterB.length, 8);
   assert.deepEqual(
     afterB[1].map((k) => k.display),
-    ["বা", "বি", "বী", "বু", "বে", "বো", "ব্", "বং"]
+    ["বা", "বি", "বী", "বু", "বে", "বো", "ব্য", "ব্র", "ব্ব", "ব্", "বং"]
   );
+  assert.equal(afterB[1][6].hint, "য-ফলা");
+  assert.equal(afterB[1][7].hint, "র-ফলা");
+  assert.equal(afterB[1][8].hint, "ব-ফলা");
+  assert.equal(afterB[1][9].hint, "যুক্ত");
   assert.equal(afterB.flat().some((k) => (k.display || "").includes("\u25CC")), false);
 
   // Pick বা -> Smart Kar Row disappears immediately (cannot double-apply kar)
@@ -161,6 +165,27 @@ run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC)
   const afterBa = buildWriteRows({ page: 1, suggestions: ["বাবা"], signPreview: ed.getSignPreviewState() });
   assert.equal(afterBa.length, 7);
   assert.equal(afterBa.flat().some((k) => k.isSmartKar), false);
+
+  // Compose ব্যাকরণ using 1-tap য-ফলা (ব্য) and স্বাধীন using 1-tap ব-ফলা (স্ব)
+  const wordEd = new Editor();
+  wordEd.insertChar("ব", "consonant");
+  assert.equal(wordEd.insertChar("\u09CD\u09AF", "fola").ok, true); // ব্য
+  assert.equal(wordEd.getSignPreviewState().signBase, "ব্য");
+  wordEd.insertChar("\u09BE", "sign"); // ব্যা
+  wordEd.insertChar("ক", "consonant");
+  wordEd.insertChar("র", "consonant");
+  wordEd.insertChar("ণ", "consonant");
+  assert.equal(wordEd.getPlainText(), "ব্যাকরণ");
+
+  const swEd = new Editor();
+  swEd.insertChar("স", "consonant");
+  assert.equal(swEd.insertChar("\u09CD\u09AC", "fola").ok, true); // স্ব
+  assert.equal(swEd.getSignPreviewState().signBase, "স্ব");
+  swEd.insertChar("\u09BE", "sign"); // স্বা
+  swEd.insertChar("ধ", "consonant");
+  swEd.insertChar("\u09C0", "sign");
+  swEd.insertChar("ন", "consonant");
+  assert.equal(swEd.getPlainText(), "স্বাধীন");
 
   // Page 2 exposes attached post-marks বাং, বাঃ, বাঁ safely when canAttachMark=true
   const p2AfterBa = buildWriteRows({ page: 2, suggestions: [], signPreview: ed.getSignPreviewState() });

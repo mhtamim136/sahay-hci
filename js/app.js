@@ -518,7 +518,17 @@ function applyDynamicSignPresentation(btn, item, preview) {
   if (!item || item.kind !== "char") return;
   btn.classList.remove("scan-key--sign-ready", "scan-key--sign-disabled", "scan-key--kar-dynamic");
   if (item.isSmartKar) {
-    btn.textContent = item.display;
+    btn.textContent = "";
+    const main = document.createElement("span");
+    main.className = "kar-main";
+    main.textContent = item.display;
+    btn.appendChild(main);
+    if (item.hint) {
+      const sub = document.createElement("span");
+      sub.className = "kar-hint";
+      sub.textContent = item.hint;
+      btn.appendChild(sub);
+    }
     btn.classList.add("scan-key--sign-ready", "scan-key--kar-dynamic");
     return;
   }
@@ -583,7 +593,7 @@ function createKeyButton(item, signPreview = null) {
     btn.classList.add("scan-key--suggestion");
     btn.textContent = item.display;
   } else if (item.kind === "char") {
-    if (["sign", "hasanta", "chandrabindu"].includes(item.charType)) {
+    if (["sign", "hasanta", "chandrabindu", "fola"].includes(item.charType)) {
       btn.classList.add(`scan-key--${item.charType}`);
     }
     btn.textContent = item.display;

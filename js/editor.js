@@ -199,6 +199,15 @@ export class Editor {
       };
     }
 
+    if (charType === "fola") {
+      if (RE_CONSONANT.test(prev)) return { ok: true };
+      return {
+        ok: false,
+        reasonBn: "ফলা (য/র/ব-ফলা) যুক্ত করতে আগে একটি ব্যঞ্জনবর্ণ দিন।",
+        reasonEn: "Fola (্য, ্র, ্ব) can only follow a consonant.",
+      };
+    }
+
     if (charType === "chandrabindu" || charType === "post_mark") {
       if (RE_CONSONANT.test(prev) || RE_INDEP_VOWEL.test(prev) || RE_VOWEL_SIGN.test(prev)) {
         return { ok: true };

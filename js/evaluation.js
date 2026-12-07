@@ -319,8 +319,9 @@ export function predictSmartWriteKlmSentence({
     return null;
   };
 
-  // Tokenize sentence using known 8 conjuncts on Page 2
+  // Tokenize sentence using known 8 conjuncts on Page 2 and explicit 1-tap fola suffixes
   const knownConj = ["ক্ষ", "জ্ঞ", "ন্দ", "ন্ত", "স্ত", "ঙ্গ", "ত্র", "দ্ধ"];
+  const folaSuffixes = ["\u09CD\u09AF", "\u09CD\u09B0", "\u09CD\u09AC"];
   const splitTokens = (core) => {
     const out = [];
     let i = 0;
@@ -330,6 +331,14 @@ export function predictSmartWriteKlmSentence({
         if (core.startsWith(conj, i)) {
           matched = conj;
           break;
+        }
+      }
+      if (!matched && out.length > 0 && /[\u0995-\u09B9\u09DC-\u09DF]$/.test(out[out.length - 1])) {
+        for (const fola of folaSuffixes) {
+          if (core.startsWith(fola, i)) {
+            matched = fola;
+            break;
+          }
         }
       }
       if (matched) {
