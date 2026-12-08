@@ -8,6 +8,24 @@
  * - Supports pre-recorded phrase audio fallback for Phrase Board (Phase 4).
  */
 
+export function formatShortVoiceLabel(voice) {
+  if (!voice) return "";
+  const rawName = String(voice.name || "").trim();
+  const lang = String(voice.lang || "").trim();
+  const cleaned = rawName
+    .replace(/^Microsoft\s+/i, "")
+    .replace(/^Google\s+/i, "")
+    .replace(/\s*Online\s*\(Natural\)\s*/gi, " ")
+    .replace(/\s*-\s*Bangla\s*\([^)]+\)/gi, "")
+    .replace(/\s*-\s*Bengali\s*\([^)]+\)/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const base = cleaned || rawName;
+  const suffix = lang ? ` (${lang})` : "";
+  const full = `${base}${suffix}`;
+  return full.length > 28 ? `${base.slice(0, 18).trim()}…${suffix}` : full;
+}
+
 export class BanglaTTS {
   constructor({
     synth = typeof window !== "undefined" ? window.speechSynthesis : null,
@@ -104,6 +122,7 @@ export class BanglaTTS {
       state: this.state,
       hasBanglaVoice: Boolean(voice),
       voiceName: voice ? `${voice.name} (${voice.lang})` : "",
+      shortVoiceName: voice ? formatShortVoiceLabel(voice) : "",
       banglaVoices: this.banglaVoices,
     };
   }

@@ -21,6 +21,7 @@ import {
   buildAdaptiveMenuRows,
   buildPhraseBoardRows,
   buildSettingsRows,
+  SETTINGS_ROW_GROUPS,
   buildHelpRows,
   buildPracticeRows,
 } from "./layout.js";
@@ -44,7 +45,7 @@ import { Editor } from "./editor.js";
 import { Logger } from "./logger.js";
 import { Scanner } from "./scanner.js";
 import { loadLexicon, suggestLocal } from "./predictor.js";
-import { BanglaTTS } from "./tts.js";
+import { BanglaTTS, formatShortVoiceLabel } from "./tts.js";
 import { AdaptiveController } from "./adaptive.js";
 import { buildDocxBlob } from "./export_docx.js";
 import { buildPdfBlob } from "./export_pdf.js";
@@ -67,6 +68,7 @@ let flashTimer = null;
 
 let lexicon = { words: [], bigram: {} };
 let currentSuggestions = [];
+let writeSugPage = 0;
 let pendingGridRebuild = false;
 let pendingRow0Render = false;
 let pendingOverlayRows = null;
@@ -193,12 +195,16 @@ function updateTtsStatus(state) {
   const info = tts.getStatusSummary();
   if (state === "speaking") {
     dom.statusTts.textContent = "🔊 কথা বলছে…";
+    dom.statusTts.title = info.voiceName || "";
   } else if (info.hasBanglaVoice) {
-    dom.statusTts.textContent = `ভয়েস: প্রস্তুত (${info.voiceName})`;
+    dom.statusTts.textContent = `ভয়েস: ${info.shortVoiceName || info.voiceName}`;
+    dom.statusTts.title = info.voiceName;
   } else if (state === "loading") {
     dom.statusTts.textContent = "ভয়েস: খুঁজছে…";
+    dom.statusTts.title = "";
   } else {
     dom.statusTts.textContent = "ভয়েস: পাওয়া যায়নি";
+    dom.statusTts.title = "";
   }
 }
 
@@ -379,7 +385,10 @@ function updateSettings(patch, { rebuildScanGrid = true } = {}) {
       hasBaseline: Boolean(settings.baseline),
       voiceSummary: tts.getStatusSummary(),
     });
-    tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+    tabGrid = renderGrid(dom.settingsScanRows, rows, {
+      rowClass: "scan-row--settings",
+      groupLabels: SETTINGS_ROW_GROUPS,
+    });
     tabScanner.setRows(rows);
     if (!caregiverMode) tabScanner.start();
   }
@@ -417,7 +426,8 @@ function populateVoiceSelect() {
   info.banglaVoices.forEach((v) => {
     const opt = document.createElement("option");
     opt.value = v.voiceURI;
-    opt.textContent = `${v.name} (${v.lang})`;
+    opt.textContent = formatShortVoiceLabel(v);
+    opt.title = `${v.name} (${v.lang})`;
     dom.setVoice.appendChild(opt);
   });
   dom.setVoice.value = settings.voiceURI || "";
@@ -575,9 +585,17 @@ function syncGridCommandLabels(targetGrid, rows) {
       if (iconEl && item.icon !== undefined) {
         iconEl.textContent = item.icon;
       }
-      const labelEl = btn.lastElementChild;
-      if (labelEl && labelEl.tagName === "SPAN" && !labelEl.classList.contains("scan-key-icon")) {
+      const labelEl = btn.querySelector(".scan-key-label");
+      if (labelEl) {
         labelEl.textContent = item.display;
+      }
+      if (typeof item.active === "boolean") {
+        btn.classList.toggle("is-toggle-on", item.active);
+        btn.classList.toggle("is-toggle-off", !item.active);
+        const dotEl = btn.querySelector(".toggle-dot");
+        if (dotEl) dotEl.textContent = item.active ? "●" : "○";
+      } else {
+        btn.classList.remove("is-toggle-on", "is-toggle-off");
       }
     });
   });
@@ -603,6 +621,14 @@ function createKeyButton(item, signPreview = null) {
   } else {
     btn.classList.add("scan-key--cmd");
     if (item.role) btn.classList.add(`scan-key--role-${item.role}`);
+    if (typeof item.active === "boolean") {
+      btn.classList.add(item.active ? "is-toggle-on" : "is-toggle-off");
+      const dotSpan = document.createElement("span");
+      dotSpan.className = "toggle-dot";
+      dotSpan.setAttribute("aria-hidden", "true");
+      dotSpan.textContent = item.active ? "●" : "○";
+      btn.appendChild(dotSpan);
+    }
     if (item.icon) {
       const iconSpan = document.createElement("span");
       iconSpan.className = "scan-key-icon";
@@ -610,13 +636,18 @@ function createKeyButton(item, signPreview = null) {
       btn.appendChild(iconSpan);
     }
     const labelSpan = document.createElement("span");
+    labelSpan.className = "scan-key-label";
     labelSpan.textContent = item.display;
     btn.appendChild(labelSpan);
   }
   return btn;
 }
 
-function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowClass = "", signPreview = null } = {}) {
+function renderGrid(
+  container,
+  rows,
+  { isWrite = false, isOverlay = false, rowClass = "", signPreview = null, groupLabels = null } = {}
+) {
   container.innerHTML = "";
   const rowEls = [];
   const cellEls = [];
@@ -650,7 +681,17 @@ function renderGrid(container, rows, { isWrite = false, isOverlay = false, rowCl
       rowCells.push(btn);
     });
 
-    container.appendChild(rowEl);
+    if (Array.isArray(groupLabels) && groupLabels[rIdx]) {
+      const wrap = document.createElement("div");
+      wrap.className = "settings-scan-group";
+      const lbl = document.createElement("div");
+      lbl.className = "settings-scan-group-label";
+      lbl.textContent = groupLabels[rIdx];
+      wrap.append(lbl, rowEl);
+      container.appendChild(wrap);
+    } else {
+      container.appendChild(rowEl);
+    }
     rowEls.push(rowEl);
     cellEls.push(rowCells);
   });
@@ -860,6 +901,7 @@ function renderSuggestionRowDOM(suggestions) {
   const rows = buildWriteRows({
     page: writePage,
     suggestions,
+    suggestionPage: writeSugPage,
     writeLayout: settings.writeLayout,
     signPreview: editor.getSignPreviewState(),
     boardMode: settings.boardMode,
@@ -889,12 +931,13 @@ function renderSuggestionRowDOM(suggestions) {
 }
 
 function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {}) {
+  writeSugPage = 0;
   currentSuggestions = suggestLocal(
     editor.getPrefix(),
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    5
+    10
   );
   const signPreview = editor.getSignPreviewState();
   const nextSig = getWriteStructSignature(signPreview);
@@ -902,6 +945,7 @@ function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {
   const nextRows = buildWriteRows({
     page: writePage,
     suggestions: currentSuggestions,
+    suggestionPage: writeSugPage,
     writeLayout: settings.writeLayout,
     signPreview,
     boardMode: settings.boardMode,
@@ -929,6 +973,7 @@ function rebuildWriteKeyboard({ restart = false } = {}) {
   const rows = buildWriteRows({
     page: writePage,
     suggestions: currentSuggestions,
+    suggestionPage: writeSugPage,
     writeLayout: settings.writeLayout,
     signPreview,
     boardMode: settings.boardMode,
@@ -1357,6 +1402,26 @@ function handleSelectItem(item, meta) {
       return "continue";
     }
 
+    case "more_words": {
+      writeSugPage = writeSugPage === 0 ? 1 : 0;
+      const nextRows = buildWriteRows({
+        page: writePage,
+        suggestions: currentSuggestions,
+        suggestionPage: writeSugPage,
+        writeLayout: settings.writeLayout,
+        signPreview: editor.getSignPreviewState(),
+        boardMode: settings.boardMode,
+      });
+      writeScanner.setRows(nextRows);
+      if (meta.fromCaregiverClick) {
+        renderSuggestionRowDOM(currentSuggestions);
+        pendingRow0Render = false;
+      } else {
+        pendingRow0Render = true;
+      }
+      return "continue";
+    }
+
     case "page2":
       if (inPractice) {
         practicePage = 2;
@@ -1384,6 +1449,7 @@ function handleSelectItem(item, meta) {
             buildWriteRows({
               page: writePage,
               suggestions: currentSuggestions,
+              suggestionPage: writeSugPage,
               writeLayout: settings.writeLayout,
               signPreview: editor.getSignPreviewState(),
               boardMode: settings.boardMode,
@@ -1420,6 +1486,7 @@ function handleSelectItem(item, meta) {
             buildWriteRows({
               page: writePage,
               suggestions: currentSuggestions,
+              suggestionPage: writeSugPage,
               writeLayout: settings.writeLayout,
               signPreview: editor.getSignPreviewState(),
               boardMode: settings.boardMode,
@@ -1540,6 +1607,7 @@ function handleSelectItem(item, meta) {
         overlayGrid = renderGrid(dom.formatRows, rows, { isOverlay: true });
         overlayScanner?.setRows(rows);
       } else {
+        syncGridCommandLabels(overlayGrid, rows);
         pendingOverlayRows = { kind: "format", rows };
         overlayScanner?.setRows(rows);
       }
@@ -1566,6 +1634,7 @@ function handleSelectItem(item, meta) {
         overlayGrid = renderGrid(dom.formatRows, rows, { isOverlay: true });
         overlayScanner?.setRows(rows);
       } else {
+        syncGridCommandLabels(overlayGrid, rows);
         pendingOverlayRows = { kind: "format", rows };
         overlayScanner?.setRows(rows);
       }
@@ -1625,7 +1694,10 @@ function handleSelectItem(item, meta) {
           voiceSummary: tts.getStatusSummary(),
         });
         if (meta.fromCaregiverClick) {
-          tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+          tabGrid = renderGrid(dom.settingsScanRows, rows, {
+      rowClass: "scan-row--settings",
+      groupLabels: SETTINGS_ROW_GROUPS,
+    });
           tabScanner?.setRows(rows);
         } else {
           syncGridCommandLabels(tabGrid, rows);
@@ -1737,7 +1809,10 @@ function handleSelectItem(item, meta) {
           voiceSummary: tts.getStatusSummary(),
         });
         if (meta.fromCaregiverClick) {
-          tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+          tabGrid = renderGrid(dom.settingsScanRows, rows, {
+      rowClass: "scan-row--settings",
+      groupLabels: SETTINGS_ROW_GROUPS,
+    });
           tabScanner?.setRows(rows);
         } else {
           syncGridCommandLabels(tabGrid, rows);
@@ -1936,7 +2011,10 @@ function buildActiveTabView(tabId) {
       hasBaseline: Boolean(settings.baseline),
       voiceSummary: tts.getStatusSummary(),
     });
-    tabGrid = renderGrid(dom.settingsScanRows, rows, { rowClass: "scan-row--settings" });
+    tabGrid = renderGrid(dom.settingsScanRows, rows, {
+      rowClass: "scan-row--settings",
+      groupLabels: SETTINGS_ROW_GROUPS,
+    });
   } else if (tabId === "help") {
     rows = buildHelpRows();
     tabGrid = renderGrid(dom.helpScanRows, rows, { rowClass: "scan-row--recovery" });
@@ -2384,7 +2462,7 @@ async function initApp() {
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    5
+    10
   );
   rebuildWriteKeyboard({ restart: true });
   updateLogCount();

@@ -578,15 +578,18 @@ export function buildFormatMenuRows(activeStyle = { bold: false, italic: false, 
   return [
     [
       cmd("toggle_bold", `গাঢ় Bold (${activeStyle.bold ? "চালু" : "বন্ধ"})`, {
-        role: activeStyle.bold ? "speak" : "format",
+        role: "format",
+        active: Boolean(activeStyle.bold),
         icon: "B",
       }),
       cmd("toggle_italic", `বাঁকা Italic (${activeStyle.italic ? "চালু" : "বন্ধ"})`, {
-        role: activeStyle.italic ? "speak" : "format",
+        role: "format",
+        active: Boolean(activeStyle.italic),
         icon: "I",
       }),
       cmd("toggle_underline", `দাগ Underline (${activeStyle.underline ? "চালু" : "বন্ধ"})`, {
-        role: activeStyle.underline ? "speak" : "format",
+        role: "format",
+        active: Boolean(activeStyle.underline),
         icon: "U",
       }),
     ],
@@ -607,7 +610,7 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
       cmd(
         "start_baseline",
         calibrating ? "Baseline চলছে…" : "Baseline মাপুন (১০টি)",
-        { role: "action", icon: "⏱" }
+        { role: "action", active: Boolean(calibrating), icon: "⏱" }
       ),
       cmd(
         "toggle_adaptive",
@@ -616,7 +619,7 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
           : hasBaseline
             ? "অ্যাডাপটিভ গতি: বন্ধ"
             : "অ্যাডাপটিভ (আগে Baseline)",
-        { role: enabled ? "speak" : "nav", icon: "⚡" }
+        { role: "tool", active: Boolean(enabled), icon: "⚡" }
       ),
       cmd("reset_dwell", "গতি ১.০ সে. রিসেট", { role: "undo", icon: "↺" }),
       cmd("close_overlay", "↩ ফিরে যান", { role: "page" }),
@@ -666,6 +669,16 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
  * Settings page scan rows (every setting controllable with single switch;
  * Caregiver Mode toggle intentionally stays pointer-only so single-switch users never trap themselves).
  */
+export const SETTINGS_ROW_GROUPS = [
+  "🎨 দৃশ্য, বিন্যাস ও বোর্ড",
+  "✨ হাইলাইট ও সুইচ লেবেল",
+  "🔤 কিবোর্ডের ফন্ট ও আকার",
+  "📝 লেখার ঘরের ফন্ট ও আকার",
+  "⏱ স্ক্যান গতি ও অ্যাডাপটিভ",
+  "🔊 শব্দ, অটো-স্পিক ও বাংলা ভয়েস",
+  "↩ নেভিগেশন",
+];
+
 export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voiceSummary }) {
   const hlLabels = { amber: "সোনালি", cyan: "নীল", coral: "গোলাপি" };
   const szLabels = { normal: "সাধারণ", thick: "পুরু", extra: "অতিরিক্ত পুরু" };
@@ -673,48 +686,48 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
   return [
     // Group 1 (Row 0): Appearance & Board
     [
-      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "দিনের আলো"}`, { role: "format", icon: "🎨" }),
+      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "দিনের আলো"}`, { role: "tool", icon: "🎨" }),
       cmd(
         "toggle_write_layout",
         `বিন্যাস: ${settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক (ক, খ, গ)" : "ফ্রিকোয়েন্সি (দ্রুত)"}`,
-        { role: "action", icon: "⌨" }
+        { role: "tool", active: settings.writeLayout === "alphabetical", icon: "⌨" }
       ),
       cmd(
         "toggle_board_mode",
-        `বোর্ড: ${settings.boardMode === "simple" ? "সহজ (বেডসাইড)" : "সম্পূর্ণ"}`,
-        { role: "action", icon: "🧩" }
+        `সহজ বোর্ড: ${settings.boardMode === "simple" ? "চালু" : "বন্ধ"}`,
+        { role: "tool", active: settings.boardMode === "simple", icon: "🧩" }
       ),
     ],
     // Group 1b (Row 1): Highlight & Switch Label
     [
-      cmd("cycle_hl_theme", `হাইলাইট: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "format", icon: "✨" }),
-      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "format", icon: "▢" }),
+      cmd("cycle_hl_theme", `হাইলাইট: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "tool", icon: "✨" }),
+      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "tool", icon: "▢" }),
       cmd(
         "toggle_session_label",
         `সুইচ লেবেল: ${settings.sessionLabel === "foot" ? "পা (Foot)" : "হাত (Hand)"}`,
-        { role: "action", icon: "🎛" }
+        { role: "tool", icon: "🎛" }
       ),
     ],
     // Group 2 (Row 2-3): Keyboard & Editor Fonts
     [
-      cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "format", icon: "Aa" }),
-      cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "action" }),
-      cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "action" }),
+      cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "tool", icon: "Aa" }),
+      cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "tool" }),
+      cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "tool" }),
     ],
     [
-      cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "format", icon: "Aa" }),
-      cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "action" }),
-      cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "action" }),
+      cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "tool", icon: "Aa" }),
+      cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "tool" }),
+      cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "tool" }),
     ],
     // Group 3 (Row 4): Scanning Speed & Adaptive
     [
-      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "speak", icon: "⚡" }),
-      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "undo", icon: "🐢" }),
-      cmd("start_baseline", "Baseline মাপুন", { role: "action", icon: "⏱" }),
+      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "tool", icon: "⚡" }),
+      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "tool", icon: "🐢" }),
+      cmd("start_baseline", "Baseline মাপুন", { role: "tool", icon: "⏱" }),
       cmd(
         "toggle_adaptive",
         adaptiveEnabled ? "অ্যাডাপটিভ: চালু" : hasBaseline ? "অ্যাডাপটিভ: বন্ধ" : "আগে Baseline মাপুন",
-        { role: adaptiveEnabled ? "speak" : "nav" }
+        { role: "tool", active: Boolean(adaptiveEnabled) }
       ),
     ],
     // Group 4 (Row 5): Sound, Auto-Speak & Bangla Voice
@@ -722,16 +735,16 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
       cmd(
         "toggle_sound_feedback",
         `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
-        { role: settings.soundFeedback ? "speak" : "nav", icon: "🔔" }
+        { role: "tool", active: Boolean(settings.soundFeedback), icon: "🔔" }
       ),
       cmd(
         "toggle_auto_speak",
         `শব্দ বলবে: ${settings.autoSpeakWord ? "চালু" : "বন্ধ"}`,
-        { role: settings.autoSpeakWord ? "speak" : "nav", icon: "🗣" }
+        { role: "tool", active: Boolean(settings.autoSpeakWord), icon: "🗣" }
       ),
-      cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "speak", icon: "🔊" }),
-      cmd("test_voice", "ভয়েস পরীক্ষা", { role: "speak" }),
-      cmd("test_switch", "সুইচ পরীক্ষা", { role: "export" }),
+      cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "tool", icon: "🔊" }),
+      cmd("test_voice", "ভয়েস পরীক্ষা", { role: "tool", icon: "▶" }),
+      cmd("test_switch", "সুইচ পরীক্ষা", { role: "tool", icon: "✓" }),
     ],
     // Global navigation
     [
@@ -763,15 +776,26 @@ export function buildHelpRows() {
 export function buildWriteRows({
   page = 1,
   suggestions = [],
+  suggestionPage = 0,
   writeLayout = "frequency",
   signPreview = null,
   boardMode = "full",
 } = {}) {
-  const suggestionRow = (suggestions || []).slice(0, 5).map((word) => ({
+  const allSugs = (suggestions || []).slice(0, 10);
+  const useMorePage = allSugs.length > 5 && suggestionPage === 1;
+  const pageWords = useMorePage ? allSugs.slice(5, 10) : allSugs.slice(0, 5);
+  const suggestionRow = pageWords.map((word) => ({
     kind: "suggestion",
     word: nfc(word),
     display: nfc(word),
   }));
+  if (allSugs.length > 5) {
+    suggestionRow.push(
+      useMorePage
+        ? cmd("more_words", "আগের ৫", { role: "page", icon: "↩" })
+        : cmd("more_words", "আরও শব্দ", { role: "page", icon: "➜" })
+    );
+  }
   const isAlpha = writeLayout === "alphabetical";
   const pageRows = isAlpha
     ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)

@@ -6,6 +6,7 @@ import { Editor } from "../js/editor.js";
 import { buildWriteRows, buildSettingsRows, buildPracticeRows, PAGE_1_ALPHA_ROWS } from "../js/layout.js";
 import { DEFAULT_SETTINGS, APP_THEMES, sanitizeSettings } from "../js/storage.js";
 import { predictKlmSentence, predictSmartWriteKlmSentence } from "../js/evaluation.js";
+import { formatShortVoiceLabel } from "../js/tts.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -225,6 +226,38 @@ run("Smart Write KLM benchmark improves everyday typing speed and predicts আ�
   });
   assert.ok(smartNoPred.estimatedMs < oldNoPred.estimatedMs);
   assert.equal(smartNoPred.text, "আমি এখন ভালো আছি।");
+});
+
+run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫) & short voice label work cleanly", () => {
+  assert.equal(
+    formatShortVoiceLabel({
+      name: "Microsoft নবনিতা Online (Natural) - Bangla (Bangladesh)",
+      lang: "bn-BD",
+    }),
+    "নবনিতা (bn-BD)"
+  );
+
+  // <= 5 suggestions -> NO আরও শব্দ button (avoid dead button)
+  const w5 = buildWriteRows({ page: 1, suggestions: ["আমি", "আমার", "আমাকে"], suggestionPage: 0 });
+  assert.equal(w5[0].length, 3);
+  assert.equal(w5[0].some((k) => k.cmd === "more_words"), false);
+
+  // > 5 suggestions -> shows 1-5 + আরও শব্দ, and page 1 shows 6-10 + আগের ৫
+  const top10 = ["আমি", "আমার", "আমাকে", "ডাক্তার", "মা", "দিন", "খাবো", "কেমন", "পানি", "লাগছে"];
+  const p0 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 0 });
+  assert.equal(p0[0].length, 6);
+  assert.equal(p0[0][4].word, "মা");
+  assert.equal(p0[0][5].cmd, "more_words");
+  assert.equal(p0[0][5].display, "আরও শব্দ");
+
+  const p1 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 1 });
+  assert.equal(p1[0].length, 6);
+  assert.deepEqual(
+    p1[0].slice(0, 5).map((k) => k.word),
+    ["দিন", "খাবো", "কেমন", "পানি", "লাগছে"]
+  );
+  assert.equal(p1[0][5].cmd, "more_words");
+  assert.equal(p1[0][5].display, "আগের ৫");
 });
 
 console.log("\nAll Step A-C enhancement tests passed!");
