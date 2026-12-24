@@ -48,6 +48,7 @@ export class BanglaTTS {
     this.lastError = "";
     this._safetyTimer = null;
     this._loadTimer = null;
+    this._speakTimer = null;
     this._activeAudio = null;
     this._voicesHandler = () => this.refreshVoices();
 
@@ -129,6 +130,8 @@ export class BanglaTTS {
 
   stop() {
     clearTimeout(this._safetyTimer);
+    clearTimeout(this._speakTimer);
+    this._speakTimer = null;
     if (this._activeAudio) {
       try {
         this._activeAudio.pause();
@@ -159,6 +162,7 @@ export class BanglaTTS {
       };
     }
 
+    const needsCancelDelay = Boolean(this.synth && (this.synth.speaking || this.synth.pending));
     this.stop();
 
     if (this.banglaVoices.length === 0) {
@@ -171,7 +175,7 @@ export class BanglaTTS {
         ok: false,
         reason: "unavailable",
         message:
-          "এই ডিভাইসে বাংলা স্পিচ ভয়েস পাওয়া যায়নি (Full-text Bangla speech is unavailable on this device)।",
+          "এই ডিভাইসে বাংলা স্পিচ ভয়েস পাওয়া যায়নি (বাংলা কণ্ঠস্বর ইনস্টল করা নেই)।",
       };
     }
 
@@ -190,7 +194,15 @@ export class BanglaTTS {
       };
 
       utt.onend = () => finish("done");
-      utt.onerror = (ev) => finish("error", ev?.error || "tts_error");
+      utt.onerror = (ev) => {
+        const code = String(ev?.error || "tts_error");
+        // Cancel/interrupt during rapid re-speak is expected, not a playback failure
+        if (code === "canceled" || code === "interrupted") {
+          finish(this.banglaVoices.length ? "ready" : "unavailable");
+          return;
+        }
+        finish("error", code);
+      };
 
       // Guard against browser engines that occasionally fail to fire onend
       const maxWait = Math.max(8000, text.length * 400);
@@ -200,7 +212,20 @@ export class BanglaTTS {
         }
       }, maxWait);
 
-      this.synth.speak(utt);
+      if (needsCancelDelay) {
+        this._speakTimer = setTimeout(() => {
+          this._speakTimer = null;
+          try {
+            if (typeof this.synth.resume === "function") this.synth.resume();
+            this.synth.speak(utt);
+          } catch (e) {
+            finish("error", e?.message || "tts_exception");
+          }
+        }, 60);
+      } else {
+        if (typeof this.synth.resume === "function") this.synth.resume();
+        this.synth.speak(utt);
+      }
       return { ok: true, voice: voice.name, lang: voice.lang };
     } catch (err) {
       this._setState("error", { error: err?.message || "tts_exception" });

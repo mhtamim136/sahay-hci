@@ -28,7 +28,7 @@
           ⛶ পূর্ণ স্ক্রিন
         </button>
         <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
-          ⬇ CSV লগ (<span id="log-count">0</span>)
+          ⬇ CSV লগ (<span id="log-count">০</span>)
         </button>
         <button id="btn-caregiver-toggle" class="btn-utility" type="button" title="শুধুমাত্র মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
           পরিচর্যাকারী মোড: বন্ধ
@@ -54,6 +54,7 @@
 
     <div id="banner-feedback" class="state-banner state-banner--toast is-hidden" role="status" aria-live="polite">
       <span id="feedback-text"></span>
+      <button id="btn-feedback-undo" class="btn-resume-safe is-hidden" type="button">↶ পূর্বাবস্থায় ফেরান</button>
     </div>
 
     <!-- WRITE VIEW (Phase 1) -->
@@ -62,13 +63,13 @@
         <div class="editor-meta">
           <span>লেখার ঘর · কার্সর শেষে থাকে (একবারে একটি পূর্ণ বর্ণ/যুক্তাক্ষর মুছে যায়)</span>
           <div class="editor-style-pills">
-            <button id="pill-bold" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Bold (গাঢ়)"><strong>B</strong></button>
-            <button id="pill-italic" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Italic (বাঁকা)"><em>I</em></button>
-            <button id="pill-underline" class="style-pill style-pill--btn" type="button" tabindex="-1" title="Underline (নিচে দাগ)"><u>U</u></button>
+            <button id="pill-bold" class="style-pill style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="গাঢ় (Bold)"><strong>B</strong></button>
+            <button id="pill-italic" class="style-pill style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="বাঁকা (Italic)"><em>I</em></button>
+            <button id="pill-underline" class="style-pill style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="নিচে দাগ (Underline)"><u>U</u></button>
             <button id="btn-apply-lastword" class="style-pill style-pill--btn" type="button" tabindex="-1" title="সক্রিয় ফরম্যাট শেষ শব্দে প্রয়োগ করুন">শেষ শব্দে</button>
             <button id="btn-export-pdf" class="style-pill style-pill--export" type="button" tabindex="-1" title="PDF ফাইল ডাউনলোড করুন">⬇ PDF</button>
             <button id="btn-export-docx" class="style-pill style-pill--export" type="button" tabindex="-1" title="Word (.docx) ফাইল ডাউনলোড করুন">⬇ Word</button>
-            <span id="grapheme-count" class="style-pill">০ বর্ণ</span>
+            <span id="grapheme-count" class="style-pill">০ বর্ণ · ০ শব্দ</span>
           </div>
         </div>
         <div id="editor-output" class="editor-surface" aria-live="polite">
@@ -129,14 +130,14 @@
       <div class="panel-card practice-panel">
         <div class="panel-header-row">
           <div>
-            <h2 class="panel-title">অনুশীলন ও মূল্যায়ন (Practice & Evaluation)</h2>
-            <p class="panel-subtitle">A (বর্ণানুক্রমিক), B (ফ্রিকোয়েন্সি), এবং C (ফ্রিকোয়েন্সি + প্রেডিকশন) তুলনা করে সময়, ভুল ও সাশ্রয় পরিমাপ করুন।</p>
+            <h2 class="panel-title">অনুশীলন ও তুলনা (Practice)</h2>
+            <p class="panel-subtitle">বর্ণানুক্রমিক (ক), স্মার্ট ফ্রিকোয়েন্সি (খ), এবং ফ্রিকোয়েন্সি + পরামর্শ (গ) তুলনা করে সময়, ভুল ও সাশ্রয় পরিমাপ করুন।</p>
           </div>
           <div class="practice-top-controls">
-            <select id="practice-mode-select" class="cg-select" title="পরীক্ষার মোড (A / B / C)">
-              <option value="plain_alpha">A: স্মার্ট বর্ণানুক্রমিক (ক, খ, গ)</option>
-              <option value="frequency_only">B: স্মার্ট ফ্রিকোয়েন্সি (প্রেডিকশন ছাড়া)</option>
-              <option value="frequency_prediction" selected>C: স্মার্ট ফ্রিকোয়েন্সি + প্রেডিকশন</option>
+            <select id="practice-mode-select" class="cg-select" title="পরীক্ষার মোড (ক / খ / গ)">
+              <option value="plain_alpha">ক: বর্ণানুক্রমিক (অ, আ… ক, খ)</option>
+              <option value="frequency_only">খ: স্মার্ট ফ্রিকোয়েন্সি (পরামর্শ ছাড়া)</option>
+              <option value="frequency_prediction" selected>গ: ফ্রিকোয়েন্সি + শব্দ পরামর্শ</option>
             </select>
             <select id="practice-sentence-select" class="cg-select" title="লক্ষ্য বাক্য নির্বাচন"></select>
             <button id="btn-practice-reset" class="btn-utility" type="button" tabindex="-1">↺ নতুন করে</button>
@@ -328,12 +329,12 @@
           <article class="help-step-card">
             <span class="help-step-num">ধাপ ২</span>
             <h3>আরামদায়ক অবস্থান</h3>
-            <p>ব্যবহারকারী হাত বা পায়ের যে অংশটি সবচেয়ে সহজে নড়াতে পারেন, সুইচটি সেখানে স্থির রাখুন। চাপ দিলে বোর্ডের LED জ্বলবে ও বিপ শব্দ শোনা যাবে।</p>
+            <p>ব্যবহারকারী হাত বা পায়ের যে অংশটি সবচেয়ে সহজে নড়াতে পারেন, সুইচটি সেখানে স্থির রাখুন। চাপ দিলে বোর্ডের আলো জ্বলবে; সেটিংস থেকে <strong>সুইচ চাপার শব্দ</strong> চালু করলে হালকা বিপ শব্দও শোনা যাবে।</p>
           </article>
           <article class="help-step-card">
             <span class="help-step-num">ধাপ ৩</span>
             <h3>এক-সুইচে লেখা ও কথা বলা</h3>
-            <p>সারি হলুদ হলে একবার সুইচ চাপুন, এরপর কাঙ্ক্ষিত অক্ষর বা শব্দের ঘরে কমলা আলো এলে দ্বিতীয়বার চাপুন। ব্যঞ্জনবর্ণ চাপলেই ওপরের নীল সারিতে কার-চিহ্নের পাশাপাশি <strong>য-ফলা (ব্য), র-ফলা (ব্র), ব-ফলা (ব্ব)</strong> এবং <strong>যুক্ত (ব্)</strong> সরাসরি দেখাবে—যেমন <em>ব → ব্য (য-ফলা) → ব্যা → ক → র → ণ = ব্যাকরণ</em>। ভুল হলে <strong>বাতিল (Undo)</strong> ব্যবহার করুন।</p>
+            <p>সারি হাইলাইট হলে (ডিফল্ট: সোনালি হলুদ) একবার সুইচ চাপুন, এরপর কাঙ্ক্ষিত অক্ষর বা বাটনে হাইলাইট (ডিফল্ট: কমলা) এলে দ্বিতীয়বার চাপুন। ব্যঞ্জনবর্ণ চাপলেই ওপরের নীল সারিতে কার-চিহ্নের পাশাপাশি <strong>য-ফলা (ব্য), র-ফলা (ব্র), ব-ফলা (ব্ব)</strong> এবং <strong>যুক্ত (ব্)</strong> দেখাবে—যেমন <em>ব → ব্য → ব্যা → ক → র → ণ (পেজ ২ ‘আরও’ থেকে) = ব্যাকরণ</em>। জরুরি সাহায্যে <strong>ডাকুন</strong> এবং ভুল হলে <strong>বাতিল</strong> চাপুন।</p>
           </article>
           <article class="help-step-card">
             <span class="help-step-num">ধাপ ৪</span>
@@ -349,10 +350,10 @@
     <!-- Bottom Status Bar -->
     <footer class="status-bar">
       <div class="status-pills">
-        <span id="status-dwell" class="status-pill">স্ক্যান গতি: ১.০ সে. (1000 ms)</span>
+        <span id="status-dwell" class="status-pill">স্ক্যান গতি: ১.০০ সে. (১০০০ ms)</span>
         <span id="status-switch-label" class="status-pill">সেশন লেবেল: হাত (সেটিংস)</span>
         <span id="status-tts" class="status-pill">ভয়েস: খুঁজছে…</span>
-        <button id="status-adaptive" class="status-pill status-pill--btn" type="button" tabindex="-1" title="অ্যাডাপটিভ গতি ও Baseline নিয়ন্ত্রণ খুলুন">অ্যাডাপটিভ গতি: বন্ধ (Baseline বাকি)</button>
+        <button id="status-adaptive" class="status-pill status-pill--btn" type="button" tabindex="-1" title="স্বয়ংক্রিয় গতি ও বেসলাইন নিয়ন্ত্রণ খুলুন">স্বয়ংক্রিয় গতি: বন্ধ (বেসলাইন বাকি)</button>
       </div>
       <button id="btn-sim-switch" class="btn-switch-sim" type="button" title="মাউস দিয়ে সুইচ চাপ পরীক্ষা করুন (Space-এর সমান)">
         সুইচ চাপুন (Space)
@@ -409,7 +410,7 @@
         <li>💻 সেরা অভিজ্ঞতার জন্য কম্পিউটার বা ট্যাবলেটে এই লিংকটি খুলুন।</li>
       </ul>
       <div class="mobile-notice-actions">
-        <button id="btn-mobile-continue" class="btn-mobile-primary" type="button">তবুও এই ফোনেই ব্যবহার করুন</button>
+        <button id="btn-mobile-continue" class="btn-mobile-primary" type="button">তবুও এই ফোনেই ব্যবহার করুন (Space)</button>
         <button id="btn-mobile-copy-link" class="btn-mobile-secondary" type="button">🔗 লিংক কপি করুন</button>
       </div>
     </div>

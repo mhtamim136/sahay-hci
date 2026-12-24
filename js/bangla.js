@@ -13,3 +13,9 @@ export function normalizeBangla(str) {
     .replace(/\u09A2\u09BC/g, "\u09DD")
     .replace(/\u09AF\u09BC/g, "\u09DF");
 }
+
+const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+
+export function toBnDigits(value) {
+  return String(value ?? "").replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
+}

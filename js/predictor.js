@@ -13,12 +13,18 @@ const DEFAULT_STARTERS = ["আমি", "আমার", "আমাকে", "ড�
  * Return up to k word suggestions matching `prefix` given `prevWord`.
  */
 export function suggestLocal(prefix, prevWord, words = [], bigram = {}, k = 5) {
-  const cleanPrefix = normalizeBangla(prefix).trim();
-  const cleanPrev = normalizeBangla(prevWord).trim();
+  let cleanPrefix = normalizeBangla(prefix).trim();
+  let cleanPrev = normalizeBangla(prevWord).trim();
 
   if (!Array.isArray(words) || words.length === 0) return [];
 
-  // At the very start of an empty message, offer top everyday AAC starters
+  // After sentence-ending punctuation (। or ?), reset context to fresh sentence starters
+  if (/[।?]$/.test(cleanPrefix) || (!cleanPrefix && /[।?]$/.test(cleanPrev))) {
+    cleanPrefix = "";
+    cleanPrev = "";
+  }
+
+  // At the very start of an empty message (or new sentence), offer top everyday AAC starters
   if (!cleanPrefix && !cleanPrev) {
     const wordSet = new Set(words.map((w) => w.t));
     const starters = DEFAULT_STARTERS.filter((w) => wordSet.has(w));

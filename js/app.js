@@ -32,7 +32,7 @@ import {
   computeTrialMetrics,
   verifySentenceCoverage,
 } from "./evaluation.js";
-import { normalizeBangla } from "./bangla.js";
+import { normalizeBangla, toBnDigits } from "./bangla.js";
 import {
   loadPhrases,
   savePhrases,
@@ -89,10 +89,14 @@ let practiceTrial = {
   startedAt: null,
   selectedItems: 0,
   physicalPresses: 0,
+  usedMouse: false,
   correctedErrors: 0,
   undoneIds: new Set(),
   completed: false,
 };
+let pendingFeedbackUndo = null;
+let lastDeletedPhraseBackup = null;
+let suppressScanScroll = false;
 
 // DOM references
 const dom = {
@@ -120,6 +124,7 @@ const dom = {
   bannerCaregiver: document.getElementById("banner-caregiver"),
   bannerFeedback: document.getElementById("banner-feedback"),
   feedbackText: document.getElementById("feedback-text"),
+  btnFeedbackUndo: document.getElementById("btn-feedback-undo"),
   statusDwell: document.getElementById("status-dwell"),
   statusSwitchLabel: document.getElementById("status-switch-label"),
   statusTts: document.getElementById("status-tts"),
@@ -229,7 +234,7 @@ const adaptive = new AdaptiveController({
     });
     applyVisualSettings(settings);
     showFeedback(
-      `✅ Baseline সম্পন্ন! গড় সময় ${(baseline.baseSelMs / 1000).toFixed(1)} সে. — এখন অ্যাডাপটিভ গতি চালু করতে পারবেন।`
+      `✅ বেসলাইন সম্পন্ন! মধ্যক সময় ${toBnDigits((baseline.baseSelMs / 1000).toFixed(1))} সে. — এখন স্বয়ংক্রিয় গতি চালু করতে পারবেন।`
     );
   },
   onDwellChange: (newDwell, oldDwell, info) => {
@@ -358,7 +363,7 @@ function applyVisualSettings(s) {
   root.style.setProperty("--hl-cell-ring", theme.cellRing);
   root.style.setProperty("--hl-border-width", borderWidth);
 
-  dom.statusDwell.textContent = `স্ক্যান গতি: ${(s.dwellMs / 1000).toFixed(2)} সে. (${s.dwellMs} ms)`;
+  dom.statusDwell.textContent = `স্ক্যান গতি: ${toBnDigits((s.dwellMs / 1000).toFixed(2))} সে. (${toBnDigits(s.dwellMs)} ms)`;
   dom.statusSwitchLabel.textContent = `সেশন লেবেল: ${s.sessionLabel === "foot" ? "পা (সেটিংস)" : "হাত (সেটিংস)"}`;
   updateAdaptiveStatusLabel();
   syncSettingsControls();
@@ -465,28 +470,34 @@ function syncSettingsControls() {
 function updateAdaptiveStatusLabel() {
   if (!dom.statusAdaptive) return;
   if (adaptive.calibrating) {
-    dom.statusAdaptive.textContent = `অ্যাডাপটিভ: Baseline চলছে (${adaptive.calibrationSamples.length}/10)`;
+    dom.statusAdaptive.textContent = `স্বয়ংক্রিয় গতি: বেসলাইন চলছে (${toBnDigits(adaptive.calibrationSamples.length)}/১০)`;
   } else if (adaptive.enabled) {
-    dom.statusAdaptive.textContent = `অ্যাডাপটিভ গতি: চালু (Base ${(settings.baselineSelMs / 1000).toFixed(1)}s)`;
+    dom.statusAdaptive.textContent = `স্বয়ংক্রিয় গতি: চালু (মধ্যক ${toBnDigits((settings.baselineSelMs / 1000).toFixed(1))} সে.)`;
   } else if (settings.baseline) {
-    dom.statusAdaptive.textContent = `অ্যাডাপটিভ গতি: বন্ধ (Baseline প্রস্তুত)`;
+    dom.statusAdaptive.textContent = "স্বয়ংক্রিয় গতি: বন্ধ (বেসলাইন প্রস্তুত)";
   } else {
-    dom.statusAdaptive.textContent = "অ্যাডাপটিভ গতি: বন্ধ (Baseline বাকি)";
+    dom.statusAdaptive.textContent = "স্বয়ংক্রিয় গতি: বন্ধ (বেসলাইন বাকি)";
   }
 }
 
-function showFeedback(message, isWarning = false) {
+function showFeedback(message, isWarning = false, { onUndo = null, durationMs = 3400 } = {}) {
   clearTimeout(feedbackTimer);
+  pendingFeedbackUndo = typeof onUndo === "function" ? onUndo : null;
   dom.feedbackText.textContent = message;
+  if (dom.btnFeedbackUndo) {
+    dom.btnFeedbackUndo.classList.toggle("is-hidden", !pendingFeedbackUndo);
+  }
   dom.bannerFeedback.classList.remove("is-hidden", "state-banner--toast", "state-banner--warn");
   dom.bannerFeedback.classList.add(isWarning ? "state-banner--warn" : "state-banner--toast");
   feedbackTimer = setTimeout(() => {
+    pendingFeedbackUndo = null;
+    dom.btnFeedbackUndo?.classList.add("is-hidden");
     dom.bannerFeedback.classList.add("is-hidden");
-  }, 3200);
+  }, durationMs);
 }
 
 function updateLogCount() {
-  dom.logCount.textContent = String(logger.getEvents().length);
+  dom.logCount.textContent = toBnDigits(logger.getEvents().length);
 }
 
 function renderEditor() {
@@ -515,12 +526,15 @@ function renderEditor() {
   const graphemes = editor.getGraphemes().filter((g) => g.segment.trim().length > 0);
   const plain = editor.getPlainText().trim();
   const wordCount = plain ? plain.split(/\s+/).length : 0;
-  dom.graphemeCount.textContent = `${graphemes.length} বর্ণ · ${wordCount} শব্দ`;
+  dom.graphemeCount.textContent = `${toBnDigits(graphemes.length)} বর্ণ · ${toBnDigits(wordCount)} শব্দ`;
 
   const st = editor.getActiveStyle();
   dom.pillBold.classList.toggle("is-on", st.bold);
   dom.pillItalic.classList.toggle("is-on", st.italic);
   dom.pillUnderline.classList.toggle("is-on", st.underline);
+  dom.pillBold.setAttribute("aria-pressed", String(Boolean(st.bold)));
+  dom.pillItalic.setAttribute("aria-pressed", String(Boolean(st.italic)));
+  dom.pillUnderline.setAttribute("aria-pressed", String(Boolean(st.underline)));
   dom.editorOutput.scrollTop = dom.editorOutput.scrollHeight;
 }
 
@@ -672,14 +686,18 @@ function renderGrid(
       row.some((k) => k.cmd === "space" || k.cmd === "menu" || k.cmd === "page2" || k.cmd === "page1")
     ) {
       rowEl.classList.add("scan-row--cmd");
+      if (row.length === 5) rowEl.classList.add("scan-row--cmd-5");
     }
 
     const rowCells = [];
     row.forEach((item, cIdx) => {
       const btn = createKeyButton(item, signPreview);
-      // Caregiver click support (does not steal focus)
+      // Caregiver click support (does not steal focus); explain calmly when Caregiver is OFF
       btn.addEventListener("click", () => {
-        if (!caregiverMode) return;
+        if (!caregiverMode) {
+          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          return;
+        }
         handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
       });
       rowEl.appendChild(btn);
@@ -729,13 +747,23 @@ function renderPhraseBoardDOM() {
 
   // Rows 1..k: 2-column phrase rows (right)
   const navIdx = rows.length - 1;
+  if (navIdx <= 1) {
+    const emptyEl = document.createElement("div");
+    emptyEl.className = "phrase-empty-state";
+    emptyEl.textContent =
+      "এই বিভাগে এখনো কোনো বাক্য নেই — ‘পরিচর্যাকারী মোড’ চালু করে নিচে নতুন বাক্য যোগ করুন।";
+    dom.phraseTilesCol.appendChild(emptyEl);
+  }
   for (let rIdx = 1; rIdx < navIdx; rIdx++) {
     const pRowEl = document.createElement("div");
     pRowEl.className = "scan-row scan-row--phrases";
     const pCells = rows[rIdx].map((item, cIdx) => {
       const btn = createKeyButton(item);
       btn.addEventListener("click", () => {
-        if (!caregiverMode) return;
+        if (!caregiverMode) {
+          showFeedback("মাউস দিয়ে সরাসরি বাক্য চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          return;
+        }
         handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
       });
       pRowEl.appendChild(btn);
@@ -802,12 +830,29 @@ function renderCaregiverPhraseEditor() {
     delBtn.className = "btn-utility btn-utility--danger";
     delBtn.textContent = "মুছুন";
     delBtn.addEventListener("click", () => {
+      const backupCategories = phraseCategories.map((c) => ({
+        ...c,
+        phrases: c.phrases.map((x) => ({ ...x })),
+      }));
+      lastDeletedPhraseBackup = backupCategories;
       phraseCategories = savePhrases(
         deletePhraseFromCategory(phraseCategories, activeCat.id, p.id)
       );
       const built = renderPhraseBoardDOM();
       tabGrid = built.grid;
       tabScanner?.setRows(built.rows);
+      showFeedback(`বাক্য মুছে ফেলা হয়েছে: "${p.text}"`, true, {
+        durationMs: 6500,
+        onUndo: () => {
+          if (!lastDeletedPhraseBackup) return;
+          phraseCategories = savePhrases(lastDeletedPhraseBackup);
+          lastDeletedPhraseBackup = null;
+          const restored = renderPhraseBoardDOM();
+          tabGrid = restored.grid;
+          tabScanner?.setRows(restored.rows);
+          showFeedback("✓ মুছে ফেলা বাক্য ফিরিয়ে আনা হয়েছে।");
+        },
+      });
     });
 
     item.append(input, saveBtn, delBtn);
@@ -835,7 +880,10 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const { rowEls } = getDomGrid();
       if (rowEls[r]) {
         rowEls[r].classList.add("scan-row-active");
-        rowEls[r].scrollIntoView?.({ block: "nearest" });
+        if (!suppressScanScroll) {
+          rowEls[r].scrollIntoView?.({ block: "nearest" });
+        }
+        suppressScanScroll = false;
         activeRow = r;
       }
       if (stateTextEl) {
@@ -880,9 +928,19 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       clearHighlights();
       dom.bannerPaused.classList.add("is-hidden");
       if (!caregiverMode) {
-        dom.bannerAsleep.classList.remove("is-hidden");
+        if (activeOverlay) {
+          const card = document.querySelector(".overlay-backdrop:not(.is-hidden) .overlay-card");
+          if (card && !card.querySelector(".overlay-sleep-note")) {
+            const note = document.createElement("div");
+            note.className = "overlay-sleep-note";
+            note.textContent = "💤 বিশ্রাম অবস্থায় আছে — আবার চালু করতে সুইচ (Space) চাপুন।";
+            card.prepend(note);
+          }
+        } else {
+          dom.bannerAsleep.classList.remove("is-hidden");
+        }
       }
-      if (stateTextEl) stateTextEl.textContent = "অবস্থা: বিশ্রাম (Asleep — সুইচ চাপুন)";
+      if (stateTextEl) stateTextEl.textContent = "অবস্থা: বিশ্রাম (সুইচ চাপুন)";
     },
     clear() {
       clearHighlights();
@@ -988,7 +1046,8 @@ function rebuildWriteKeyboard({ restart = false } = {}) {
   dom.keyboardRows?.closest(".keyboard-panel")?.classList.toggle("has-smart-kar", hasSmartKar);
   const layoutTag = settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক" : "ফ্রিকোয়েন্সি";
   if (hasSmartKar) {
-    dom.kbdPageLabel.textContent = `‘${signPreview.signBase}’-এর কার-চিহ্ন (সারি ১) — যুক্ত করতে বেছে নিন · ${layoutTag} (পেজ ${writePage})`;
+    const extraKarHint = writePage === 1 ? " · আরও কার (কূ/কৃ/কৈ/কৌ): ‘আরও’ পেজ ২" : "";
+    dom.kbdPageLabel.textContent = `‘${signPreview.signBase}’-এর কার-চিহ্ন (সারি ১)${extraKarHint} · ${layoutTag} (পেজ ${toBnDigits(writePage)})`;
   } else {
     dom.kbdPageLabel.textContent =
       writePage === 2
@@ -1073,17 +1132,26 @@ function updateFormatOverlaySummary() {
 function updateAdaptiveOverlaySummary() {
   if (!dom.adaptiveOverlayDesc) return;
   if (adaptive.calibrating) {
-    dom.adaptiveOverlayDesc.textContent = `Baseline মাপা চলছে: ${adaptive.calibrationSamples.length}/10 টি নির্বাচন সম্পন্ন হয়েছে।`;
+    dom.adaptiveOverlayDesc.textContent = `বেসলাইন মাপা চলছে: ${toBnDigits(adaptive.calibrationSamples.length)}/১০ টি নির্বাচন সম্পন্ন হয়েছে।`;
   } else if (settings.baseline) {
-    dom.adaptiveOverlayDesc.textContent = `Baseline প্রস্তুত (গড় ${(settings.baseline.baseSelMs / 1000).toFixed(1)} সে., স্থির গতি ${settings.baseline.baseDwellMs} ms)। প্রতি ১০টি নির্বাচনে গতি মানিয়ে নেবে।`;
+    dom.adaptiveOverlayDesc.textContent = `বেসলাইন প্রস্তুত (মধ্যক ${toBnDigits((settings.baseline.baseSelMs / 1000).toFixed(1))} সে., স্থির গতি ${toBnDigits(settings.baseline.baseDwellMs)} ms)। প্রতি ১০টি নির্বাচনে গতি মানিয়ে নেবে।`;
   } else {
     dom.adaptiveOverlayDesc.textContent =
-      "অ্যাডাপটিভ গতি শুরুতে বন্ধ থাকে। আগে স্থির গতিতে ১০টি নির্বাচন করে Baseline মাপুন।";
+      "স্বয়ংক্রিয় গতি শুরুতে বন্ধ থাকে। আগে স্থির গতিতে ১০টি এক-সুইচ নির্বাচন করে বেসলাইন মাপুন।";
   }
 }
 
 function recordTypingSelectionForAdaptive(kind, meta) {
-  if (!meta || meta.fromCaregiverClick) return;
+  if (!meta) return;
+  if (meta.fromCaregiverClick) {
+    if (adaptive.calibrating) {
+      showFeedback(
+        "বেসলাইন কেবল এক-সুইচ (Space) মোডে মাপা হয় — পরিচর্যাকারী মোড বন্ধ করে Space চাপুন।",
+        true
+      );
+    }
+    return;
+  }
   const res = adaptive.recordSelection({
     selectionId: meta.selectionId,
     durationMs: meta.selectionDurationMs,
@@ -1094,7 +1162,7 @@ function recordTypingSelectionForAdaptive(kind, meta) {
   });
   if (res?.event === "calibration_progress") {
     updateAdaptiveStatusLabel();
-    showFeedback(`⏱ Baseline মাপা হচ্ছে: ${res.count}/10`);
+    showFeedback(`⏱ বেসলাইন মাপা হচ্ছে: ${toBnDigits(res.count)}/১০`);
   }
 }
 
@@ -1107,7 +1175,7 @@ function populatePracticeControls() {
     COVERAGE_20_SENTENCES.forEach((s, idx) => {
       const opt = document.createElement("option");
       opt.value = String(idx);
-      opt.textContent = `${idx + 1}. [${s.category}] ${s.text}`;
+      opt.textContent = `${toBnDigits(idx + 1)}. [${s.category}] ${s.text}`;
       dom.practiceSentenceSelect.appendChild(opt);
     });
   }
@@ -1124,6 +1192,7 @@ function resetPracticeTrial({ hideBanner = true } = {}) {
     startedAt: null,
     selectedItems: 0,
     physicalPresses: 0,
+    usedMouse: false,
     correctedErrors: 0,
     undoneIds: new Set(),
     completed: false,
@@ -1170,7 +1239,7 @@ function renderPracticeDisplay() {
     matchLen++;
   }
 
-  dom.practiceSentIdx.textContent = `${practiceSentenceIdx + 1}/${COVERAGE_20_SENTENCES.length}`;
+  dom.practiceSentIdx.textContent = `${toBnDigits(practiceSentenceIdx + 1)}/${toBnDigits(COVERAGE_20_SENTENCES.length)}`;
   dom.practiceTargetText.innerHTML = "";
   const okSpan = document.createElement("span");
   okSpan.className = "practice-match-ok";
@@ -1182,8 +1251,9 @@ function renderPracticeDisplay() {
 
   dom.practiceTypedText.textContent = typed;
 
-  const elapsedMs = practiceTrial.startedAt ? Date.now() - practiceTrial.startedAt : 0;
+  const elapsedMs = practiceTrial.startedAt ? Math.max(0, Date.now() - practiceTrial.startedAt) : 0;
   const { est, plainEst } = getPracticeKlmCache();
+  const isMouseOnly = practiceTrial.usedMouse && practiceTrial.physicalPresses === 0;
   const m = computeTrialMetrics({
     target,
     typed,
@@ -1194,15 +1264,24 @@ function renderPracticeDisplay() {
     plainBaselinePresses: plainEst.estimatedPresses,
   });
 
-  dom.practiceMetricsBar.innerHTML = [
-    `<span class="practice-metric-pill">KLM অনুমান: ${(est.estimatedMs / 1000).toFixed(1)}s (${est.estimatedPresses} চাপ)</span>`,
-    `<span class="practice-metric-pill">মাপা সময়: ${m.elapsedSec}s</span>`,
-    `<span class="practice-metric-pill">CPM: ${m.cpm}</span>`,
-    `<span class="practice-metric-pill">নির্বাচন: ${m.selectedItems} · চাপ: ${m.physicalPresses}</span>`,
-    `<span class="practice-metric-pill">সংশোধিত ভুল: ${m.correctedErrors}</span>`,
-    `<span class="practice-metric-pill">Text Savings: ${m.textSelectionSavingsPct}%</span>`,
-    `<span class="practice-metric-pill">Switch Savings (vs A): ${m.switchActivationSavingsPct}%</span>`,
-  ].join("");
+  const pills = [
+    `<span class="practice-metric-pill">অনুমানিত সময়: ${toBnDigits((est.estimatedMs / 1000).toFixed(1))} সে. (${toBnDigits(est.estimatedPresses)} চাপ)</span>`,
+    `<span class="practice-metric-pill">মাপা সময়: ${toBnDigits(m.elapsedSec)} সে.</span>`,
+    `<span class="practice-metric-pill">নির্বাচন: ${toBnDigits(m.selectedItems)} · সুইচ চাপ: ${toBnDigits(m.physicalPresses)}</span>`,
+    `<span class="practice-metric-pill">সংশোধিত ভুল: ${toBnDigits(m.correctedErrors)}</span>`,
+    `<span class="practice-metric-pill">বাটন সাশ্রয়: ${toBnDigits(m.textSelectionSavingsPct)}%</span>`,
+  ];
+  if (isMouseOnly) {
+    pills.push(
+      `<span class="practice-mouse-note">মাউস ক্লিক — সুইচ সাশ্রয় ও গতির সঠিক মাপ পেতে এক-সুইচ (Space) ব্যবহার করুন</span>`
+    );
+  } else {
+    pills.push(
+      `<span class="practice-metric-pill">বর্ণ/মিনিট: ${toBnDigits(m.cpm)}</span>`,
+      `<span class="practice-metric-pill">সুইচ সাশ্রয় (ক-এর তুলনায়): ${toBnDigits(m.switchActivationSavingsPct)}%</span>`
+    );
+  }
+  dom.practiceMetricsBar.innerHTML = pills.join("");
 }
 
 function getPracticeStructSignature(preview) {
@@ -1281,8 +1360,9 @@ function completePracticeTrial() {
   practiceTrial.completed = true;
   const target = getCurrentTargetSentence();
   const typed = practiceEditor.getPlainText();
-  const elapsedMs = practiceTrial.startedAt ? Date.now() - practiceTrial.startedAt : 1000;
+  const elapsedMs = practiceTrial.startedAt ? Math.max(0, Date.now() - practiceTrial.startedAt) : 0;
   const { est, plainEst } = getPracticeKlmCache();
+  const isMouseOnly = practiceTrial.usedMouse && practiceTrial.physicalPresses === 0;
   const m = computeTrialMetrics({
     target,
     typed,
@@ -1298,16 +1378,17 @@ function completePracticeTrial() {
     targetSentence: target,
     layoutMode: practiceMode,
     elapsedMs,
-    note: `klmMs=${est.estimatedMs};cpm=${m.cpm};sel=${m.selectedItems};press=${m.physicalPresses};corrErr=${m.correctedErrors};uncorrErr=${m.uncorrectedErrors};textSav=${m.textSelectionSavingsPct}%;switchSav=${m.switchActivationSavingsPct}%`,
+    note: `input=${isMouseOnly ? "mouse" : "switch"};klmMs=${est.estimatedMs};cpm=${m.cpm};sel=${m.selectedItems};press=${m.physicalPresses};corrErr=${m.correctedErrors};uncorrErr=${m.uncorrectedErrors};textSav=${m.textSelectionSavingsPct}%;switchSav=${m.switchActivationSavingsPct}%`,
   });
   updateLogCount();
   renderPracticeDisplay();
 
   if (dom.practiceResultBanner && dom.practiceResultText) {
-    dom.practiceResultText.textContent =
-      `✓ ট্রায়াল সম্পন্ন! মাপা সময় ${m.elapsedSec}s (KLM ${(est.estimatedMs / 1000).toFixed(1)}s) · ` +
-      `CPM: ${m.cpm} · ভুল (সংশোধিত/অসংশোধিত): ${m.correctedErrors}/${m.uncorrectedErrors} · ` +
-      `Text-Selection Savings: ${m.textSelectionSavingsPct}% · Switch-Activation Savings (vs A): ${m.switchActivationSavingsPct}%`;
+    dom.practiceResultText.textContent = isMouseOnly
+      ? `✓ বাক্য সম্পন্ন (মাউস ক্লিক)! মাপা সময় ${toBnDigits(m.elapsedSec)} সে. · বাটন সাশ্রয়: ${toBnDigits(m.textSelectionSavingsPct)}% · সুইচ চাপ/সাশ্রয় মাপতে এক-সুইচ মোডে Space দিয়ে অনুশীলন করুন।`
+      : `✓ অনুশীলন সম্পন্ন! মাপা সময় ${toBnDigits(m.elapsedSec)} সে. (অনুমানিত ${toBnDigits((est.estimatedMs / 1000).toFixed(1))} সে.) · ` +
+        `বর্ণ/মিনিট: ${toBnDigits(m.cpm)} · ভুল (সংশোধিত/অসংশোধিত): ${toBnDigits(m.correctedErrors)}/${toBnDigits(m.uncorrectedErrors)} · ` +
+        `বাটন সাশ্রয়: ${toBnDigits(m.textSelectionSavingsPct)}% · সুইচ সাশ্রয় (ক-এর তুলনায়): ${toBnDigits(m.switchActivationSavingsPct)}%`;
     dom.practiceResultBanner.classList.remove("is-hidden");
   }
 }
@@ -1316,6 +1397,10 @@ function handleSelectItem(item, meta) {
   updateLogCount();
   const inPractice = currentTab === "practice" && !activeOverlay;
   const targetEd = inPractice ? practiceEditor : editor;
+  if (inPractice && meta?.fromCaregiverClick && (item.kind === "char" || item.kind === "suggestion" || item.cmd === "space")) {
+    if (practiceTrial.startedAt === null) practiceTrial.startedAt = Date.now();
+    practiceTrial.usedMouse = true;
+  }
 
   if (item.kind === "char") {
     const prevWasSugSpace = !inPractice && targetEd._lastWasSugSpace;
@@ -1921,8 +2006,10 @@ function openOverlay(kind) {
   activeOverlay = kind;
   pendingOverlayRows = null;
   writeScanner.stop();
+  tabScanner?.stop();
   dom.bannerPaused.classList.add("is-hidden");
   dom.bannerAsleep.classList.add("is-hidden");
+  document.querySelectorAll(".overlay-sleep-note").forEach((n) => n.remove());
 
   if (overlayScanner) {
     overlayScanner.destroy();
@@ -2084,6 +2171,7 @@ function switchTab(tabId) {
     tabScanner = null;
   }
   pendingTabRebuild = false;
+  suppressScanScroll = tabId === "settings";
 
   if (tabId === "write") {
     logger.setLayoutMode("frequency_prediction");
@@ -2160,15 +2248,46 @@ function getActiveScanner() {
   return null;
 }
 
+function isMobileNoticeVisible() {
+  if (document.body.classList.contains("mobile-notice-dismissed")) return false;
+  return window.matchMedia?.("(max-width: 640px) and (orientation: portrait)")?.matches || false;
+}
+
+function dismissMobileNotice() {
+  document.body.classList.add("mobile-notice-dismissed");
+  try {
+    sessionStorage.setItem("sahay_mobile_ok", "1");
+  } catch {}
+  if (!caregiverMode && !activeOverlay) {
+    getActiveScanner()?.resume();
+  }
+}
+
 // Global USB HID keyboard listener (Section 6.5)
 window.addEventListener("keydown", (e) => {
   const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
   if (inField) return;
+
+  if (e.code === "Escape" && activeOverlay) {
+    e.preventDefault();
+    closeOverlay({ resumeWrite: true });
+    return;
+  }
+
   if (document.body.dataset.mode === "caregiver") return;
+
+  if (isMobileNoticeVisible()) {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      if (!e.repeat) dismissMobileNotice();
+    }
+    return;
+  }
 
   if (e.code === "Space") {
     e.preventDefault(); // Always prevent page scroll, even on key repeat
     if (e.repeat) return;
+    document.querySelectorAll(".overlay-sleep-note").forEach((n) => n.remove());
     const sc = getActiveScanner();
     if (sc) {
       if (currentTab === "practice" && !activeOverlay && !sc.paused && !sc.asleep && !sc.settling) {
@@ -2181,12 +2300,14 @@ window.addEventListener("keydown", (e) => {
       updateLogCount();
     }
   } else if (e.code === "Backspace") {
+    if (activeOverlay) return;
+    if (currentTab !== "write" && currentTab !== "practice") return;
     e.preventDefault();
     if (e.repeat) return;
     const sc = getActiveScanner();
     const scanningRow0 = sc && (sc.r === 0 || (sc.state === "COL" && sc.r === 0));
     const canSyncRow0 = !scanningRow0;
-    if (currentTab === "practice" && !activeOverlay) {
+    if (currentTab === "practice") {
       practiceEditor.backspace();
       renderPracticeDisplay();
       refreshPracticeSuggestions({
@@ -2196,7 +2317,7 @@ window.addEventListener("keydown", (e) => {
     } else {
       editor.backspace();
       renderEditor();
-      refreshSuggestions({ immediateRow0: canSyncRow0, immediateGrid: sc && !sc.paused && !sc.asleep && currentTab === "write" && !activeOverlay ? "restart" : true });
+      refreshSuggestions({ immediateRow0: canSyncRow0, immediateGrid: sc && !sc.paused && !sc.asleep ? "restart" : true });
     }
     updateLogCount();
   }
@@ -2251,6 +2372,10 @@ dom.btnAddPhrase?.addEventListener("click", () => {
 });
 
 dom.btnResetPhrases?.addEventListener("click", async () => {
+  if (!window.confirm("সব পরিবর্তিত ফ্রেজ মুছে ডিফল্ট ফ্রেজ ফিরিয়ে আনতে চান?")) {
+    dom.btnResetPhrases.blur();
+    return;
+  }
   try {
     phraseCategories = await resetDefaultPhrases();
     const built = renderPhraseBoardDOM();
@@ -2259,7 +2384,20 @@ dom.btnResetPhrases?.addEventListener("click", async () => {
     showFeedback("ফ্রেজ বোর্ড ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।");
   } catch (err) {
     console.error("Reset phrases error:", err);
+    showFeedback("ডিফল্ট ফ্রেজ ফিরিয়ে আনতে সমস্যা হয়েছে।", true);
   }
+  dom.btnResetPhrases.blur();
+});
+
+dom.btnFeedbackUndo?.addEventListener("click", () => {
+  if (typeof pendingFeedbackUndo === "function") {
+    const fn = pendingFeedbackUndo;
+    pendingFeedbackUndo = null;
+    clearTimeout(feedbackTimer);
+    dom.btnFeedbackUndo.classList.add("is-hidden");
+    fn();
+  }
+  dom.btnFeedbackUndo.blur();
 });
 
 // Direct Settings controls (immediate save + blur so Space stays dedicated to switch)
@@ -2446,14 +2584,18 @@ async function initApp() {
   updateTtsStatus(tts.state);
   populateVoiceSelect();
   renderEditor();
+  const loadFailed = [];
+  if (dom.scanStateLabel) dom.scanStateLabel.textContent = "শব্দভান্ডার লোড হচ্ছে…";
   try {
     const [loadedLexicon, loadedPhrases] = await Promise.all([
       loadLexicon().catch((err) => {
         console.warn("Offline lexicon fallback:", err);
+        loadFailed.push("শব্দ পরামর্শ");
         return { words: [], bigram: {} };
       }),
       loadPhrases().catch((err) => {
         console.warn("Phrases load fallback:", err);
+        loadFailed.push("ফ্রেজ তালিকা");
         return [];
       }),
     ]);
@@ -2461,6 +2603,7 @@ async function initApp() {
     phraseCategories = loadedPhrases;
   } catch (err) {
     console.warn("Init fallback:", err);
+    loadFailed.push("ডেটা");
   }
   currentSuggestions = suggestLocal(
     editor.getPrefix(),
@@ -2469,7 +2612,16 @@ async function initApp() {
     lexicon.bigram,
     10
   );
-  rebuildWriteKeyboard({ restart: true });
+  const startScan = !isMobileNoticeVisible();
+  rebuildWriteKeyboard({ restart: startScan });
+  if (!startScan) {
+    writeScanner.pause("mobile_notice");
+  }
+  if (loadFailed.length > 0) {
+    showFeedback(`⚠ ${loadFailed.join(" ও ")} লোড হয়নি — ইন্টারনেট বা রিফ্রেশ করে আবার চেষ্টা করুন।`, true, {
+      durationMs: 6000,
+    });
+  }
   updateLogCount();
 }
 
@@ -2483,10 +2635,7 @@ async function initApp() {
     }
   } catch {}
   btnContinue?.addEventListener("click", () => {
-    document.body.classList.add("mobile-notice-dismissed");
-    try {
-      sessionStorage.setItem("sahay_mobile_ok", "1");
-    } catch {}
+    dismissMobileNotice();
     btnContinue.blur();
   });
   btnCopy?.addEventListener("click", async () => {
@@ -2500,6 +2649,12 @@ async function initApp() {
       btnCopy.textContent = "🔗 লিংক কপি করুন";
     }, 2200);
     btnCopy.blur();
+  });
+  window.addEventListener("resize", () => {
+    if (!isMobileNoticeVisible() && !caregiverMode && !activeOverlay) {
+      const sc = getActiveScanner();
+      if (sc?.paused) sc.resume();
+    }
   });
 })();
 

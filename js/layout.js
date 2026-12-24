@@ -174,7 +174,8 @@ export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
   if (page === 2) {
     return [
       cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-      cmd("format_menu", "B I U ফরম্যাট", { role: "format", icon: "✎" }),
+      cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
+      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "✎" }),
       cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
       cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
       cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
@@ -182,10 +183,11 @@ export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
   }
   return [
     cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-    cmd("format_menu", "B I U ফরম্যাট", { role: "format", icon: "✎" }),
+    cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
+    cmd("format_menu", "ফরম্যাট", { role: "format", icon: "✎" }),
     cmd("export_pdf", "PDF", { role: "export", icon: "📄" }),
-    cmd("export_docx", "Word (.docx)", { role: "export", icon: "📝" }),
-    cmd("adaptive_menu", "অ্যাডাপটিভ", { role: "nav", icon: "⚡" }),
+    cmd("export_docx", "Word", { role: "export", icon: "📝" }),
+    cmd("adaptive_menu", "গতি", { role: "nav", icon: "⚡" }),
     cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
     cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
   ];
@@ -560,11 +562,11 @@ export function buildPracticeRows({
     cmd("practice_reset", "নতুন করে", { role: "danger", icon: "↺" }),
     cmd("practice_complete", "সম্পন্ন", { role: "speak", icon: "✓" }),
     cmd("practice_next_sentence", "পরের বাক্য", { role: "action", icon: "⏭" }),
-    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "A বর্ণানুক্রমিক" : layoutMode === "frequency_only" ? "B স্মার্ট ফ্রিকোয়েন্সি" : "C +প্রেডিকশন"}`, {
+    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "ক বর্ণানুক্রমিক" : layoutMode === "frequency_only" ? "খ স্মার্ট" : "গ +পরামর্শ"}`, {
       role: "format",
     }),
     cmd("navigate", "ফিরুন", { target: "write", role: "page", icon: "↩" }),
-    cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+    ...(page === 2 ? [cmd("menu", "মেনু", { role: "nav", icon: "☰" })] : []),
     cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
   ];
 
@@ -609,16 +611,16 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
     [
       cmd(
         "start_baseline",
-        calibrating ? "Baseline চলছে…" : "Baseline মাপুন (১০টি)",
+        calibrating ? "বেসলাইন চলছে…" : "বেসলাইন মাপুন (১০টি)",
         { role: "action", active: Boolean(calibrating), icon: "⏱" }
       ),
       cmd(
         "toggle_adaptive",
         enabled
-          ? "অ্যাডাপটিভ গতি: চালু"
+          ? "স্বয়ংক্রিয় গতি: চালু"
           : hasBaseline
-            ? "অ্যাডাপটিভ গতি: বন্ধ"
-            : "অ্যাডাপটিভ (আগে Baseline)",
+            ? "স্বয়ংক্রিয় গতি: বন্ধ"
+            : "আগে বেসলাইন মাপুন",
         { role: "tool", active: Boolean(enabled), icon: "⚡" }
       ),
       cmd("reset_dwell", "গতি ১.০ সে. রিসেট", { role: "undo", icon: "↺" }),
@@ -721,12 +723,12 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
     ],
     // Group 3 (Row 4): Scanning Speed & Adaptive
     [
-      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms)`, { role: "tool", icon: "⚡" }),
-      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms)`, { role: "tool", icon: "🐢" }),
-      cmd("start_baseline", "Baseline মাপুন", { role: "tool", icon: "⏱" }),
+      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms −)`, { role: "tool", icon: "⚡" }),
+      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms +)`, { role: "tool", icon: "🐢" }),
+      cmd("start_baseline", "বেসলাইন মাপুন", { role: "tool", icon: "⏱" }),
       cmd(
         "toggle_adaptive",
-        adaptiveEnabled ? "অ্যাডাপটিভ: চালু" : hasBaseline ? "অ্যাডাপটিভ: বন্ধ" : "আগে Baseline মাপুন",
+        adaptiveEnabled ? "স্বয়ংক্রিয় গতি: চালু" : hasBaseline ? "স্বয়ংক্রিয় গতি: বন্ধ" : "আগে বেসলাইন মাপুন",
         { role: "tool", active: Boolean(adaptiveEnabled) }
       ),
     ],

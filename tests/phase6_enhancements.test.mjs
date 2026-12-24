@@ -6,7 +6,10 @@ import { Editor } from "../js/editor.js";
 import { buildWriteRows, buildSettingsRows, buildPracticeRows, PAGE_1_ALPHA_ROWS } from "../js/layout.js";
 import { DEFAULT_SETTINGS, APP_THEMES, sanitizeSettings } from "../js/storage.js";
 import { predictKlmSentence, predictSmartWriteKlmSentence } from "../js/evaluation.js";
-import { formatShortVoiceLabel } from "../js/tts.js";
+import { formatShortVoiceLabel, BanglaTTS } from "../js/tts.js";
+import { suggestLocal } from "../js/predictor.js";
+import { toBnDigits } from "../js/bangla.js";
+import { buildWriteRecoveryRow } from "../js/layout.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
@@ -258,6 +261,65 @@ run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫
   );
   assert.equal(p1[0][5].cmd, "more_words");
   assert.equal(p1[0][5].display, "আগের ৫");
+});
+
+run("Audit fixes: Full board quick_call, post-danda prediction, clearAll style reset, TTS canceled guard, Bangla digits", () => {
+  // 1. Emergency ডাকুন available on Full board Page 1 and Page 2
+  assert.ok(buildWriteRecoveryRow(1, "full").some((k) => k.cmd === "quick_call"));
+  assert.ok(buildWriteRecoveryRow(2, "full").some((k) => k.cmd === "quick_call"));
+
+  // 2. Post-punctuation sentence starters (আমি। -> starters, not empty [])
+  const afterDanda = suggestLocal("আমি।", "", words, bigram, 5);
+  assert.equal(afterDanda.length, 5);
+  assert.equal(afterDanda[0], "আমি");
+  const afterQ = suggestLocal("", "আছেন?", words, bigram, 5);
+  assert.equal(afterQ[0], "আমি");
+
+  // 3. clearAll resets activeStyle, undo restores it
+  const ed = new Editor();
+  ed.toggleStyle("bold");
+  ed.toggleStyle("italic");
+  ed.insertChar("ক", "consonant");
+  assert.deepEqual(ed.getActiveStyle(), { bold: true, italic: true, underline: false });
+  ed.clearAll();
+  assert.deepEqual(ed.getActiveStyle(), { bold: false, italic: false, underline: false });
+  ed.undo();
+  assert.equal(ed.getPlainText(), "ক");
+  assert.deepEqual(ed.getActiveStyle(), { bold: true, italic: true, underline: false });
+
+  // 4. Practice Page 1 omits duplicate menu; Page 2 keeps it
+  const p1 = buildPracticeRows({ page: 1, suggestions: [], layoutMode: "frequency_prediction" });
+  const p2 = buildPracticeRows({ page: 2, suggestions: [], layoutMode: "frequency_prediction" });
+  assert.equal(p1[p1.length - 1].some((k) => k.cmd === "menu"), false);
+  assert.equal(p2[p2.length - 1].some((k) => k.cmd === "menu"), true);
+
+  // 5. BanglaTTS ignores benign canceled/interrupted error codes
+  class MockUtt {
+    constructor(text) {
+      this.text = text;
+      this.onend = null;
+      this.onerror = null;
+    }
+  }
+  const spoken = [];
+  const tts = new BanglaTTS({
+    synth: {
+      getVoices: () => [{ name: "Test BN", lang: "bn-BD", voiceURI: "bn" }],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      cancel: () => {},
+      speak: (u) => spoken.push(u),
+    },
+    UtteranceCtor: MockUtt,
+    AudioCtor: null,
+  });
+  tts.speak("আমি");
+  spoken[0].onerror({ error: "canceled" });
+  assert.equal(tts.state, "ready");
+  tts.destroy();
+
+  // 6. Bangla digit formatter
+  assert.equal(toBnDigits("12/20 (1000 ms)"), "১২/২০ (১০০০ ms)");
 });
 
 console.log("\nAll Step A-C enhancement tests passed!");

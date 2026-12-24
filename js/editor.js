@@ -334,6 +334,8 @@ export class Editor {
     if (this.chars.length === 0) return { ok: false, changed: false };
     this._pushUndoSnapshot([]);
     this.chars = [];
+    this.activeStyle = { bold: false, italic: false, underline: false };
+    this._lastWasSugSpace = false;
     this.version++;
     return { ok: true, changed: true, text: "" };
   }

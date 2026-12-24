@@ -149,6 +149,12 @@ body[data-theme="contrast"] .scan-key--role-cat {
   border-color: #ffffff;
 }
 
+body[data-theme="contrast"] .scan-key--role-selected_cat {
+  background: #facc15;
+  color: #000000;
+  border-color: #ffffff;
+}
+
 body[data-theme="contrast"] .scan-key--role-speak {
   background: #0d9488;
   color: #ffffff;
@@ -596,11 +602,18 @@ body[data-theme="contrast"] .editor-card {
 }
 
 .scan-row--suggestion {
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
 }
 
 .scan-row--recovery {
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+}
+
+.scan-row--recovery .scan-key--cmd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 3px 5px;
+  font-size: clamp(12px, calc(var(--kbd-size) * 0.48), 16px);
 }
 
 .scan-row--smart-kar {
@@ -956,10 +969,11 @@ body[data-theme="contrast"] .scan-key--kar-dynamic.scan-key--hasanta {
   background: var(--panel-inner-bg);
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  padding: 8px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  justify-content: flex-start;
 }
 
 .phrase-col-label {
@@ -1009,7 +1023,7 @@ body[data-theme="contrast"] .scan-key--kar-dynamic.scan-key--hasanta {
 .scan-key--role-phrase {
   font-family: var(--editor-font);
   font-size: clamp(16px, calc(var(--kbd-size) * 0.72), 24px);
-  min-height: 54px;
+  min-height: 68px;
   background: #ffffff;
   color: #0f172a;
 }
@@ -1117,6 +1131,94 @@ body[data-theme="contrast"] .caregiver-box {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+body[data-theme="dark"] .editor-meta,
+body[data-theme="contrast"] .editor-meta {
+  color: var(--text-muted);
+}
+
+body[data-theme="dark"] .editor-placeholder,
+body[data-theme="contrast"] .editor-placeholder {
+  color: var(--text-dim);
+}
+
+body[data-theme="dark"] .style-pill,
+body[data-theme="contrast"] .style-pill {
+  background: var(--bg-panel-soft);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+body[data-theme="dark"] .style-pill--btn:hover,
+body[data-theme="contrast"] .style-pill--btn:hover {
+  background: #334155;
+}
+
+body[data-theme="dark"] .style-pill--export,
+body[data-theme="contrast"] .style-pill--export {
+  background: #064e3b;
+  color: #d1fae5;
+  border-color: #34d399;
+}
+
+body[data-theme="dark"] .cg-input,
+body[data-theme="contrast"] .cg-input {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+body[data-theme="contrast"] .cg-input {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+body[data-mode="switch"] .scan-key {
+  cursor: default;
+}
+
+body[data-mode="caregiver"] .scan-key {
+  cursor: pointer;
+}
+
+.overlay-sleep-note {
+  background: #312e81;
+  color: #e0e7ff;
+  border: 2px solid #818cf8;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.phrase-empty-state {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1.5px dashed var(--border-subtle);
+  border-radius: 12px;
+  color: var(--text-muted);
+  background: var(--bg-panel);
+  font-size: 15px;
+}
+
+.practice-mouse-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 7px;
+  padding: 3px 9px;
+}
+
+body[data-theme="dark"] .practice-mouse-note,
+body[data-theme="contrast"] .practice-mouse-note {
+  color: #fef3c7;
+  background: #451a03;
+  border-color: #f59e0b;
 }
 
 .preview-card {
@@ -1477,6 +1579,16 @@ body[data-theme="contrast"] .practice-typed-box {
   color: var(--text-primary);
 }
 
+@media (max-width: 1050px) {
+  .status-bar,
+  .status-pills {
+    flex-wrap: wrap;
+  }
+  .scan-row--recovery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (max-height: 780px) {
   .app-shell {
     padding: 5px 12px 6px;
@@ -1506,6 +1618,9 @@ body[data-theme="contrast"] .practice-typed-box {
   .scan-key {
     min-height: clamp(36px, 5.2vh, 46px);
     font-size: clamp(18px, calc(var(--kbd-size) * 0.88), var(--kbd-size));
+  }
+  .scan-key.scan-key--role-phrase {
+    min-height: 60px;
   }
   .keyboard-panel.has-smart-kar .scan-rows {
     gap: 3px;
@@ -1573,6 +1688,9 @@ body[data-theme="contrast"] .practice-typed-box {
   .scan-row--cmd {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .scan-row--cmd.scan-row--cmd-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
   .scan-row--cmd .scan-key,
   .scan-row--cmd .scan-key--cmd {
     font-size: clamp(11px, 3vw, 13.5px);
@@ -1582,6 +1700,12 @@ body[data-theme="contrast"] .practice-typed-box {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .scan-row--cmd.scan-row--cmd-5 .scan-key,
+  .scan-row--cmd.scan-row--cmd-5 .scan-key--cmd {
+    font-size: clamp(10px, 2.7vw, 12.5px);
+    padding: 3px 1px;
+    gap: 2px;
   }
   .scan-row--recovery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
