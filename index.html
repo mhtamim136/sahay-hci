@@ -396,6 +396,25 @@
     </div>
   </div>
 
+  <!-- Calm Portrait-Phone Guidance Notice (non-blocking: patient/caregiver can still continue) -->
+  <div id="overlay-mobile-notice" class="mobile-notice-backdrop" role="dialog" aria-modal="true" aria-labelledby="mobile-notice-title">
+    <div class="mobile-notice-card">
+      <div class="mobile-notice-icon" aria-hidden="true">🖥</div>
+      <h2 id="mobile-notice-title" class="mobile-notice-title">বড় স্ক্রিন বা আড়াআড়ি (Landscape) মোড সবচেয়ে ভালো</h2>
+      <p class="mobile-notice-desc">
+        <strong>সহায় (Sahay)</strong> মূলত একজন অসুস্থ বা প্যারালাইজড রোগীর জন্য তৈরি — বড় স্ক্রিন (ডেস্কটপ / ল্যাপটপ / ট্যাবলেট) বা ফোন <strong>আড়াআড়ি (Landscape)</strong> রাখলে অক্ষর ও বাটনগুলো দূর থেকে স্পষ্ট দেখা যায় এবং এক-সুইচ স্ক্যানিং অনেক সহজ হয়।
+      </p>
+      <ul class="mobile-notice-tips">
+        <li>📱 ফোনে দেখতে চাইলে ফোনটি <strong>আড়াআড়ি (Rotate / Landscape)</strong> ঘুরিয়ে নিন।</li>
+        <li>💻 সেরা অভিজ্ঞতার জন্য কম্পিউটার বা ট্যাবলেটে এই লিংকটি খুলুন।</li>
+      </ul>
+      <div class="mobile-notice-actions">
+        <button id="btn-mobile-continue" class="btn-mobile-primary" type="button">তবুও এই ফোনেই ব্যবহার করুন</button>
+        <button id="btn-mobile-copy-link" class="btn-mobile-secondary" type="button">🔗 লিংক কপি করুন</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

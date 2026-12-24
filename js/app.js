@@ -667,6 +667,11 @@ function renderGrid(
       rowEl.classList.add("scan-row--smart-kar");
     } else if (isWrite && rIdx === rows.length - 1) {
       rowEl.classList.add("scan-row--recovery");
+    } else if (
+      isWrite &&
+      row.some((k) => k.cmd === "space" || k.cmd === "menu" || k.cmd === "page2" || k.cmd === "page1")
+    ) {
+      rowEl.classList.add("scan-row--cmd");
     }
 
     const rowCells = [];
@@ -794,7 +799,7 @@ function renderCaregiverPhraseEditor() {
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
-    delBtn.className = "btn-utility";
+    delBtn.className = "btn-utility btn-utility--danger";
     delBtn.textContent = "মুছুন";
     delBtn.addEventListener("click", () => {
       phraseCategories = savePhrases(
@@ -2467,5 +2472,35 @@ async function initApp() {
   rebuildWriteKeyboard({ restart: true });
   updateLogCount();
 }
+
+// Calm portrait-phone guidance (never blocks patients who only have a phone)
+(function initMobileNotice() {
+  const btnContinue = document.getElementById("btn-mobile-continue");
+  const btnCopy = document.getElementById("btn-mobile-copy-link");
+  try {
+    if (sessionStorage.getItem("sahay_mobile_ok") === "1") {
+      document.body.classList.add("mobile-notice-dismissed");
+    }
+  } catch {}
+  btnContinue?.addEventListener("click", () => {
+    document.body.classList.add("mobile-notice-dismissed");
+    try {
+      sessionStorage.setItem("sahay_mobile_ok", "1");
+    } catch {}
+    btnContinue.blur();
+  });
+  btnCopy?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      btnCopy.textContent = "✓ লিংক কপি হয়েছে";
+    } catch {
+      btnCopy.textContent = "লিংক কপি করা যায়নি";
+    }
+    setTimeout(() => {
+      btnCopy.textContent = "🔗 লিংক কপি করুন";
+    }, 2200);
+    btnCopy.blur();
+  });
+})();
 
 initApp();
