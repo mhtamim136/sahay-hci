@@ -140,7 +140,61 @@ await run("Gemini serverless helper sanitizes input, parses JSON safely, and fai
   }
 });
 
-await run("Storage and Settings support geminiEnabled toggle without removing existing controls", () => {
+await run("Gemini serverless function uses gemini-3.5-flash-lite, thinkingLevel minimal, responseSchema, no temperature", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  const prevModel = process.env.GEMINI_MODEL;
+  const prevFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY = "test-dummy-key-never-real";
+  delete process.env.GEMINI_MODEL;
+
+  let capturedUrl = "";
+  let capturedBody = null;
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = String(url);
+    capturedBody = JSON.parse(init.body);
+    return {
+      ok: true,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '["খাবো","দিন","লাগছে","আসুন","চাই"]' }] } }],
+      }),
+    };
+  };
+
+  const makeRes = () => {
+    const res = { statusCode: 0, headers: {}, body: "" };
+    res.setHeader = (k, v) => (res.headers[k] = v);
+    res.end = (b) => (res.body = b);
+    return res;
+  };
+
+  try {
+    const res = makeRes();
+    await geminiHandler(
+      { method: "POST", headers: { "x-forwarded-for": "10.0.0.99" }, body: { lastWords: ["আমি", "পানি"] } },
+      res
+    );
+    assert.equal(res.statusCode, 200);
+    assert.match(capturedUrl, /models\/gemini-3\.5-flash-lite:generateContent$/);
+    assert.equal(capturedBody.generationConfig.temperature, undefined);
+    assert.equal(capturedBody.generationConfig.maxOutputTokens, 200);
+    assert.deepEqual(capturedBody.generationConfig.thinkingConfig, { thinkingLevel: "minimal" });
+    assert.deepEqual(capturedBody.generationConfig.responseSchema, {
+      type: "ARRAY",
+      items: { type: "STRING" },
+    });
+    const payload = JSON.parse(res.body);
+    assert.equal(payload.ok, true);
+    assert.equal(payload.model, "gemini-3.5-flash-lite");
+    assert.deepEqual(payload.suggestions, ["খাবো", "দিন", "লাগছে", "আসুন", "চাই"]);
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    else delete process.env.GEMINI_API_KEY;
+    if (prevModel !== undefined) process.env.GEMINI_MODEL = prevModel;
+  }
+});
+
+await run("Storage and Settings support geminiEnabled toggle and Bangla digits in scan buttons", () => {
   assert.equal(DEFAULT_SETTINGS.geminiEnabled, true);
   assert.equal(sanitizeSettings({ geminiEnabled: false }).geminiEnabled, false);
   assert.equal(sanitizeSettings({}).geminiEnabled, true);
@@ -151,7 +205,13 @@ await run("Storage and Settings support geminiEnabled toggle without removing ex
     hasBaseline: false,
     voiceSummary: { hasBanglaVoice: false },
   });
-  assert.ok(rows.flat().some((k) => k.cmd === "toggle_gemini"));
+  const flat = rows.flat();
+  assert.ok(flat.some((k) => k.cmd === "toggle_gemini"));
+  for (const cmdName of ["kbd_size_down", "kbd_size_up", "editor_size_down", "editor_size_up", "dwell_faster", "dwell_slower"]) {
+    const btn = flat.find((k) => k.cmd === cmdName);
+    assert.ok(btn, `Missing ${cmdName}`);
+    assert.equal(/\d/.test(btn.display), false, `Found Latin digit in ${cmdName}: ${btn.display}`);
+  }
 });
 
 console.log("\nAll Phase 7 (Personal Bigram, Sync, Gemini) tests passed!");

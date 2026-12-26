@@ -57,6 +57,8 @@ import {
   sanitizeWord,
 } from "./personal_model.js";
 import {
+  preloadFirebase,
+  checkRedirectLoginResult,
   subscribeAuthIfHinted,
   signInWithGoogle,
   signOutAccount,
@@ -112,8 +114,9 @@ let geminiAbortController = null;
 let geminiActiveForContext = false;
 const geminiCache = new Map(); // key -> { ts, suggestions }
 const GEMINI_CACHE_TTL_MS = 10 * 60 * 1000;
-const GEMINI_CLIENT_TIMEOUT_MS = 2600;
+const GEMINI_CLIENT_TIMEOUT_MS = 3500;
 let lastWriteWordPrev = "";
+let lastUserScrollAt = 0;
 
 // Practice / Evaluation state
 let practiceMode = "frequency_prediction"; // "plain_alpha" | "frequency_only" | "frequency_prediction"
@@ -487,10 +490,10 @@ function populateVoiceSelect() {
 function syncSettingsControls() {
   populateFontSelects();
   if (dom.lblKbdFontMeta) {
-    dom.lblKbdFontMeta.textContent = `${settings.kbdFont}, ${settings.kbdFontSize}px`;
+    dom.lblKbdFontMeta.textContent = `${settings.kbdFont}, ${toBnDigits(settings.kbdFontSize)}px`;
   }
   if (dom.lblEditorFontMeta) {
-    dom.lblEditorFontMeta.textContent = `${settings.editorFont}, ${settings.editorFontSize}px`;
+    dom.lblEditorFontMeta.textContent = `${settings.editorFont}, ${toBnDigits(settings.editorFontSize)}px`;
   }
   if (dom.setAppTheme) dom.setAppTheme.value = settings.appTheme || "day";
   if (dom.setWriteLayout) dom.setWriteLayout.value = settings.writeLayout || "frequency";
@@ -930,7 +933,11 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const { rowEls } = getDomGrid();
       if (rowEls[r]) {
         rowEls[r].classList.add("scan-row-active");
-        if (!suppressScanScroll) {
+        const allowAutoScroll =
+          currentTab !== "settings" &&
+          !suppressScanScroll &&
+          Date.now() - lastUserScrollAt > 6000;
+        if (allowAutoScroll) {
           rowEls[r].scrollIntoView?.({ block: "nearest" });
         }
         suppressScanScroll = false;
@@ -949,7 +956,12 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const cell = cellEls[r]?.[c];
       if (cell) {
         cell.classList.add("scan-cell-active");
-        cell.scrollIntoView?.({ block: "nearest" });
+        const allowAutoScroll =
+          currentTab !== "settings" &&
+          Date.now() - lastUserScrollAt > 6000;
+        if (allowAutoScroll) {
+          cell.scrollIntoView?.({ block: "nearest" });
+        }
         activeCell = [r, c];
       }
       if (stateTextEl) {
@@ -1050,7 +1062,7 @@ function updatePersonalModelBadge() {
   dom.personalModelBadge.textContent = `শেখা শব্দ: ${toBnDigits(wc)} · জোড়া: ${toBnDigits(bc)}`;
 }
 
-function updateAccountUI(statusMsg = "") {
+function updateAccountUI(statusMsg = "", isError = false) {
   if (dom.btnAuthHeader) {
     if (currentUser) {
       const shortName = (currentUser.displayName || currentUser.email || "লগইন").split(/\s+/)[0].slice(0, 12);
@@ -1068,14 +1080,17 @@ function updateAccountUI(statusMsg = "") {
       ? `সিঙ্ক চালু: ${currentUser.displayName || currentUser.email || "Google অ্যাকাউন্ট"}`
       : "অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)";
   }
-  if (dom.accountStatusDesc && statusMsg) {
-    dom.accountStatusDesc.textContent = statusMsg;
-  } else if (dom.accountStatusDesc && currentUser) {
-    dom.accountStatusDesc.textContent =
-      "সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) ক্লাউডে সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
-  } else if (dom.accountStatusDesc) {
-    dom.accountStatusDesc.textContent =
-      "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+  if (dom.accountStatusDesc) {
+    dom.accountStatusDesc.classList.toggle("is-error", Boolean(statusMsg && isError));
+    if (statusMsg) {
+      dom.accountStatusDesc.textContent = statusMsg;
+    } else if (currentUser) {
+      dom.accountStatusDesc.textContent =
+        "সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) ক্লাউডে সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+    } else {
+      dom.accountStatusDesc.textContent =
+        "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+    }
   }
   dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(currentUser));
   dom.btnCloudSync?.classList.toggle("is-hidden", !currentUser);
@@ -1307,8 +1322,7 @@ async function syncAfterLogin(user) {
   } catch (err) {
     console.warn("Cloud pull failed:", err);
     const msg = formatFirebaseErrorBn(err);
-    updateAccountUI(msg);
-    showFeedback(msg, true, { durationMs: 5500 });
+    updateAccountUI(msg, true);
   }
 }
 
@@ -2445,6 +2459,7 @@ function buildActiveTabView(tabId) {
     tabGrid = built.grid;
     rows = built.rows;
   } else if (tabId === "settings") {
+    preloadFirebase();
     syncSettingsControls();
     populateVoiceSelect();
     rows = buildSettingsRows({
@@ -2934,8 +2949,18 @@ dom.btnExportCsv.addEventListener("click", () => {
   dom.btnExportCsv.blur();
 });
 
+// Track manual pointer/touch scrolling so auto-scan never fights the caregiver
+window.addEventListener("wheel", () => { lastUserScrollAt = Date.now(); }, { passive: true });
+window.addEventListener("touchmove", () => { lastUserScrollAt = Date.now(); }, { passive: true });
+
 // Caregiver Account & Sync buttons (pointer-only, never disturb scanning)
+dom.btnAuthHeader?.addEventListener("pointerenter", () => preloadFirebase(), { passive: true });
+dom.btnAuthHeader?.addEventListener("focus", () => preloadFirebase(), { passive: true });
+dom.btnGoogleLogin?.addEventListener("pointerenter", () => preloadFirebase(), { passive: true });
+dom.btnGoogleLogin?.addEventListener("focus", () => preloadFirebase(), { passive: true });
+
 dom.btnAuthHeader?.addEventListener("click", () => {
+  preloadFirebase();
   closeOverlay({ resumeWrite: false });
   switchTab("settings");
   const card = document.getElementById("account-sync-card");
@@ -2943,19 +2968,29 @@ dom.btnAuthHeader?.addEventListener("click", () => {
   dom.btnAuthHeader.blur();
 });
 
-dom.btnGoogleLogin?.addEventListener("click", async () => {
+dom.btnGoogleLogin?.addEventListener("click", () => {
   dom.btnGoogleLogin.disabled = true;
-  try {
-    const user = await signInWithGoogle();
-    await syncAfterLogin(user);
-  } catch (err) {
-    const msg = formatFirebaseErrorBn(err);
-    updateAccountUI(msg);
-    showFeedback(msg, true, { durationMs: 5500 });
-  } finally {
-    dom.btnGoogleLogin.disabled = false;
-    dom.btnGoogleLogin.blur();
-  }
+  // Keep signInWithGoogle() called synchronously inside click handler so Chrome keeps user gesture!
+  signInWithGoogle()
+    .then(async (res) => {
+      if (res?.redirected) {
+        updateAccountUI("Google লগইন পেজে নেওয়া হচ্ছে…");
+        return;
+      }
+      if (res?.user) {
+        await syncAfterLogin(res.user);
+      }
+    })
+    .catch((err) => {
+      const msg = formatFirebaseErrorBn(err);
+      const isCancel = String(err?.code || "").includes("popup-closed-by-user");
+      // Single calm inline message inside Account card (no duplicate screaming red banner!)
+      updateAccountUI(msg, !isCancel);
+    })
+    .finally(() => {
+      dom.btnGoogleLogin.disabled = false;
+      dom.btnGoogleLogin.blur();
+    });
 });
 
 dom.btnCloudSync?.addEventListener("click", async () => {
@@ -3027,7 +3062,15 @@ async function initApp() {
   }
   updateLogCount();
 
-  // Restore previous Google session non-blockingly (skipped completely for guests)
+  // Handle redirect fallback completion or restore previous Google session non-blockingly
+  checkRedirectLoginResult()
+    .then((redirectUser) => {
+      if (redirectUser) syncAfterLogin(redirectUser);
+    })
+    .catch((err) => {
+      updateAccountUI(formatFirebaseErrorBn(err), true);
+    });
+
   subscribeAuthIfHinted((user) => {
     if (user && (!currentUser || currentUser.uid !== user.uid)) {
       syncAfterLogin(user);

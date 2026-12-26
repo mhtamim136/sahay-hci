@@ -6,7 +6,7 @@
  * Vowel signs keep display label ("কা", "কি"...) separate from output value ("\u09BE", "\u09BF"...).
  */
 
-import { normalizeBangla } from "./bangla.js";
+import { normalizeBangla, toBnDigits } from "./bangla.js";
 
 const nfc = normalizeBangla;
 
@@ -713,18 +713,18 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
     // Group 2 (Row 2-3): Keyboard & Editor Fonts
     [
       cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "tool", icon: "Aa" }),
-      cmd("kbd_size_down", `কিবোর্ড ছোট (${settings.kbdFontSize}px −)`, { role: "tool" }),
-      cmd("kbd_size_up", `কিবোর্ড বড় (${settings.kbdFontSize}px +)`, { role: "tool" }),
+      cmd("kbd_size_down", `কিবোর্ড ছোট (${toBnDigits(settings.kbdFontSize)}px −)`, { role: "tool" }),
+      cmd("kbd_size_up", `কিবোর্ড বড় (${toBnDigits(settings.kbdFontSize)}px +)`, { role: "tool" }),
     ],
     [
       cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "tool", icon: "Aa" }),
-      cmd("editor_size_down", `লেখা ছোট (${settings.editorFontSize}px −)`, { role: "tool" }),
-      cmd("editor_size_up", `লেখা বড় (${settings.editorFontSize}px +)`, { role: "tool" }),
+      cmd("editor_size_down", `লেখা ছোট (${toBnDigits(settings.editorFontSize)}px −)`, { role: "tool" }),
+      cmd("editor_size_up", `লেখা বড় (${toBnDigits(settings.editorFontSize)}px +)`, { role: "tool" }),
     ],
     // Group 3 (Row 4): Scanning Speed & Adaptive
     [
-      cmd("dwell_faster", `দ্রুত (${Math.max(500, settings.dwellMs - 200)}ms −)`, { role: "tool", icon: "⚡" }),
-      cmd("dwell_slower", `ধীর (${Math.min(3000, settings.dwellMs + 200)}ms +)`, { role: "tool", icon: "🐢" }),
+      cmd("dwell_faster", `দ্রুত (${toBnDigits(Math.max(500, settings.dwellMs - 200))}ms −)`, { role: "tool", icon: "⚡" }),
+      cmd("dwell_slower", `ধীর (${toBnDigits(Math.min(3000, settings.dwellMs + 200))}ms +)`, { role: "tool", icon: "🐢" }),
       cmd("start_baseline", "বেসলাইন মাপুন", { role: "tool", icon: "⏱" }),
       cmd(
         "toggle_adaptive",

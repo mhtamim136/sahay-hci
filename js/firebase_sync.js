@@ -14,6 +14,7 @@ import { sanitizeSettings } from "./storage.js";
 
 const FIREBASE_VERSION = "11.4.0";
 const AUTH_HINT_KEY = "sahay_auth_hint_v1";
+const REDIRECT_PENDING_KEY = "sahay_redirect_pending_v1";
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAavaiNWzmbsVzkAFCPb1dLR42n39_GylQ",
@@ -47,24 +48,41 @@ function setAuthSessionHint(flag) {
   }
 }
 
+export function isRedirectPending() {
+  try {
+    return sessionStorage.getItem(REDIRECT_PENDING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setRedirectPending(flag) {
+  try {
+    if (flag) sessionStorage.setItem(REDIRECT_PENDING_KEY, "1");
+    else sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+  } catch {
+    // Ignore storage block
+  }
+}
+
 export function formatFirebaseErrorBn(err) {
   const code = String(err?.code || err?.message || "");
   if (code.includes("unauthorized-domain")) {
-    return "এই ডোমেইনে Google লগইন অনুমোদিত নয় (sahay-bangla.vercel.app-এ চেষ্টা করুন)।";
+    return "এই ঠিকানায় Google লগইন অনুমোদিত নয় — sahay-bangla.vercel.app-এ ব্যবহার করুন।";
   }
   if (code.includes("popup-closed-by-user") || code.includes("cancelled-popup-request")) {
-    return "লগইন উইন্ডো বন্ধ করা হয়েছে — অতিথি মোডে চলতে থাকবে।";
+    return "লগইন বাতিল করা হয়েছে — অতিথি মোডে সবকিছু আগের মতোই চলছে।";
   }
   if (code.includes("popup-blocked")) {
-    return "ব্রাউজার লগইন পপআপ আটকে দিয়েছে — পপআপ অনুমোদন করে আবার চেষ্টা করুন।";
+    return "ব্রাউজার পপআপ আটকে দিয়েছে — redirect মাধ্যমে লগইন শুরু করা হচ্ছে।";
   }
   if (code.includes("permission-denied")) {
-    return "Firestore পারমিশন বন্ধ আছে — Console-এ security rules বসানো হলে sync চালু হবে।";
+    return "Firestore rules এখনো বন্ধ আছে — Console-এ publish করলে sync চালু হবে।";
   }
   if (code.includes("network-request-failed") || code.includes("unavailable") || code.includes("offline")) {
-    return "ইন্টারনেট নেই বা সংযোগ ব্যর্থ — লোকাল মোডে নিরাপদে চলছে।";
+    return "ইন্টারনেট সংযোগ পাওয়া যায়নি — অতিথি/লোকাল মোডে নিরাপদে চলছে।";
   }
-  return "ক্লাউড সংযোগে সাময়িক সমস্যা — লোকাল মোডে নিরাপদে চলছে।";
+  return "লগইন বা ক্লাউড সংযোগে সাময়িক সমস্যা — লোকাল মোডে নিরাপদে চলছে।";
 }
 
 async function ensureFirebase() {
@@ -90,6 +108,31 @@ async function ensureFirebase() {
   return sdkPromise;
 }
 
+export function preloadFirebase() {
+  if (sdkPromise) return sdkPromise;
+  return ensureFirebase().catch((err) => {
+    console.warn("Firebase preload skipped:", err);
+    return null;
+  });
+}
+
+export async function checkRedirectLoginResult() {
+  if (!isRedirectPending()) return null;
+  setRedirectPending(false);
+  try {
+    const { auth, mods: m } = await ensureFirebase();
+    const res = await m.authMod.getRedirectResult(auth);
+    if (res?.user) {
+      setAuthSessionHint(true);
+      return res.user;
+    }
+    return null;
+  } catch (err) {
+    console.warn("Redirect login result warning:", err);
+    throw err;
+  }
+}
+
 export async function subscribeAuthIfHinted(onUserChange) {
   if (!hasAuthSessionHint()) return () => {};
   try {
@@ -104,16 +147,39 @@ export async function subscribeAuthIfHinted(onUserChange) {
   }
 }
 
+/**
+ * Initiates Google sign-in synchronously when SDK is already preloaded (preserving
+ * Chrome's user-gesture token so popup blockers do not trigger). If popup is still
+ * blocked, automatically falls back to signInWithRedirect.
+ */
 export async function signInWithGoogle(onUserChange) {
-  const { auth, mods: m } = await ensureFirebase();
+  const ready = authInstance && mods;
+  let auth = authInstance;
+  let m = mods;
+  if (!ready) {
+    const loaded = await ensureFirebase();
+    auth = loaded.auth;
+    m = loaded.mods;
+  }
   const provider = new m.authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
-  const cred = await m.authMod.signInWithPopup(auth, provider);
-  setAuthSessionHint(true);
-  if (typeof onUserChange === "function") {
-    onUserChange(cred.user);
+  try {
+    const cred = await m.authMod.signInWithPopup(auth, provider);
+    setAuthSessionHint(true);
+    setRedirectPending(false);
+    if (typeof onUserChange === "function") {
+      onUserChange(cred.user);
+    }
+    return { user: cred.user, redirected: false };
+  } catch (err) {
+    const code = String(err?.code || "");
+    if (code.includes("popup-blocked")) {
+      setRedirectPending(true);
+      await m.authMod.signInWithRedirect(auth, provider);
+      return { user: null, redirected: true };
+    }
+    throw err;
   }
-  return cred.user;
 }
 
 export async function signOutAccount() {

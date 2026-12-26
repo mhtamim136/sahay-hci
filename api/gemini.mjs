@@ -8,12 +8,12 @@
  * - Fails safely (never blocks patient scanning).
  */
 
-const DEFAULT_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const MAX_WORDS = 4;
 const MAX_WORD_LEN = 32;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQ = 20;
-const UPSTREAM_TIMEOUT_MS = 4000;
+const UPSTREAM_TIMEOUT_MS = 5000;
 
 const RE_EDGE_PUNCT = /^[।?,.;:!'"()[\]{}—–\-…]+|[।?,.;:!'"()[\]{}—–\-…]+$/g;
 const RE_BN_WORD = /^[\u0980-\u09FF]+$/;
@@ -153,10 +153,13 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         contents: [{ parts: [{ text: buildGeminiPrompt(lastWords) }] }],
         generationConfig: {
-          temperature: 0.25,
-          maxOutputTokens: 80,
+          maxOutputTokens: 200,
           responseMimeType: "application/json",
-          thinkingConfig: { thinkingBudget: 0 },
+          responseSchema: {
+            type: "ARRAY",
+            items: { type: "STRING" },
+          },
+          thinkingConfig: { thinkingLevel: "minimal" },
         },
       }),
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
