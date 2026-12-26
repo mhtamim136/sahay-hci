@@ -1,0 +1,108 @@
+/**
+ * Update-safe Offline Service Worker for Sahay (PWA).
+ *
+ * Strategy:
+ * - HTML, JS, CSS, JSON: Network-First with Cache Fallback (always gets latest Vercel deploy online;
+ *   works seamlessly offline once visited).
+ * - Local fonts (*.woff2) & icon.svg: Cache-First (immutable static assets).
+ * - /api/*, Firebase CDN, Google Auth/APIs: Always Network-Only (never cached).
+ */
+
+const CACHE_NAME = "sahay-app-v2";
+
+const CORE_PRECACHE = [
+  "/",
+  "/index.html",
+  "/manifest.webmanifest",
+  "/assets/icon.svg",
+  "/css/fonts.css",
+  "/css/style.css",
+  "/data/words_bn.json",
+  "/data/bigram_bn.json",
+  "/data/phrases.json",
+  "/js/app.js",
+  "/js/adaptive.js",
+  "/js/bangla.js",
+  "/js/editor.js",
+  "/js/evaluation.js",
+  "/js/export_docx.js",
+  "/js/export_pdf.js",
+  "/js/firebase_sync.js",
+  "/js/icons.js",
+  "/js/layout.js",
+  "/js/logger.js",
+  "/js/personal_model.js",
+  "/js/phrases.js",
+  "/js/predictor.js",
+  "/js/scanner.js",
+  "/js/storage.js",
+  "/js/tts.js",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_PRECACHE))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+
+  const url = new URL(req.url);
+  // Never intercept cross-origin requests (Firebase, Google Auth, fonts CDN) or serverless API
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Immutable local fonts & app icon: Cache-First
+  if (url.pathname.endsWith(".woff2") || url.pathname === "/assets/icon.svg") {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // App shell, JS, CSS, JSON: Network-First so new deployments arrive immediately
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === "navigate") return caches.match("/index.html");
+          return new Response("", { status: 504 });
+        })
+      )
+  );
+});

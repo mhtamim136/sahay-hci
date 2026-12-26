@@ -54,10 +54,11 @@ run("Inventory matches Section 6.7 exact counts & NFC normalization", () => {
   assert.equal(normalizeBangla("\u09A1\u09BC"), "\u09DC");
   assert.equal(normalizeBangla("\u09AF\u09BC"), "\u09DF");
 
-  // Write rows build cleanly with empty suggestion row + 5 grid rows + recovery row
+  // Write rows build cleanly with fixed Row 0 emergency quick_call + 5 grid rows + recovery row
   const w1 = buildWriteRows({ page: 1, suggestions: [] });
   assert.equal(w1.length, 7);
-  assert.equal(w1[0].length, 0);
+  assert.equal(w1[0].length, 1);
+  assert.equal(w1[0][0].cmd, "quick_call");
   assert.equal(w1[6][0].cmd, "undo");
   assert.equal(w1[6].some((k) => k.cmd === "clear_prompt"), true);
 

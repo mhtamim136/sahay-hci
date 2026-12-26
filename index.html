@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
   <title>সহায় (Sahay) — বাংলা এক-সুইচ কিবোর্ড</title>
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/style.css" />
@@ -24,16 +27,10 @@
       </nav>
 
       <div class="header-actions">
-        <button id="btn-auth-header" class="btn-utility btn-auth-pill" type="button" tabindex="-1" title="Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (পরিচর্যাকারীর জন্য)">
-          👤 লগইন
+        <button id="btn-auth-header" class="btn-utility btn-auth-pill is-hidden" type="button" tabindex="-1" title="Google অ্যাকাউন্ট ও ডেটা">
+          লগইন
         </button>
-        <button id="btn-fullscreen" class="btn-utility" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
-          ⛶ পূর্ণ স্ক্রিন
-        </button>
-        <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
-          ⬇ CSV লগ (<span id="log-count">০</span>)
-        </button>
-        <button id="btn-caregiver-toggle" class="btn-utility" type="button" title="শুধুমাত্র মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
+        <button id="btn-caregiver-toggle" class="btn-utility" type="button" title="মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
           পরিচর্যাকারী মোড: বন্ধ
         </button>
       </div>
@@ -181,8 +178,8 @@
           <span id="switch-test-badge" class="status-pill">সুইচ পরীক্ষা: ০ বার</span>
         </div>
 
-        <!-- Live Bangla Font Preview -->
-        <div class="preview-grid">
+        <!-- Sticky Live Bangla Font Preview -->
+        <div class="preview-grid preview-grid--sticky">
           <div class="preview-card">
             <span class="preview-label">কিবোর্ডের অক্ষরের প্রিভিউ (<span id="lbl-kbd-font-meta"></span>)</span>
             <div id="preview-kbd-sample" class="preview-kbd-sample">ক খ গ ঘ ঙ চ ছ জ ঝ ঞ</div>
@@ -193,151 +190,213 @@
           </div>
         </div>
 
-        <!-- Calm Caregiver Account & Sync Card (pointer-only, never interrupts patient scanning) -->
-        <div id="account-sync-card" class="account-sync-card">
-          <div class="account-sync-info">
-            <div class="account-sync-title-row">
-              <strong id="account-status-title">অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)</strong>
-              <span id="personal-model-badge" class="style-pill">শেখা শব্দ: ০ · জোড়া: ০</span>
-            </div>
-            <p id="account-status-desc" class="account-sync-desc">
-              লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।
-            </p>
-          </div>
-          <div class="account-sync-actions">
-            <button id="btn-google-login" class="btn-account-primary" type="button" tabindex="-1">Google দিয়ে লগইন</button>
-            <button id="btn-cloud-sync" class="btn-utility is-hidden" type="button" tabindex="-1">↻ এখন সিঙ্ক</button>
-            <button id="btn-google-logout" class="btn-utility is-hidden" type="button" tabindex="-1">লগআউট</button>
-          </div>
-        </div>
-
-        <!-- Grouped Pointer Controls (2x2 wide grid for Caregiver / quick adjustment) -->
+        <!-- Compact, Lockout-Safe Patient Single-Switch Controls -->
         <div class="settings-section-bar">
-          <span class="settings-section-title">পরিচর্যাকারী কন্ট্রোল (মাউস / টাচ দিয়ে দ্রুত পরিবর্তন)</span>
-          <span class="settings-section-hint">সব পরিবর্তন স্বয়ংক্রিয়ভাবে সেভ থাকে</span>
-        </div>
-        <div class="settings-groups-grid">
-          <div class="settings-group-card">
-            <h3 class="settings-group-title">🎨 দৃশ্য, থিম ও বোর্ড</h3>
-            <div class="settings-group-fields">
-              <label class="ctrl-item">
-                <span>রঙের থিম (Theme)</span>
-                <select id="set-app-theme" class="cg-select">
-                  <option value="day">দিনের আলো (Warm Day — ডিফল্ট)</option>
-                  <option value="cream">চোখ-সহনীয় ক্রিম (Soft Cream)</option>
-                  <option value="dark">ডার্ক স্লেট (Dark Slate)</option>
-                  <option value="contrast">উচ্চ কনট্রাস্ট (High Contrast)</option>
-                </select>
-              </label>
-              <label class="ctrl-item">
-                <span>কিবোর্ড বিন্যাস (Write)</span>
-                <select id="set-write-layout" class="cg-select">
-                  <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
-                  <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই... ক খ গ)</option>
-                </select>
-              </label>
-              <label class="ctrl-item">
-                <span>বোর্ড মোড (রোগী সুবিধা)</span>
-                <select id="set-board-mode" class="cg-select">
-                  <option value="full">সম্পূর্ণ (সব টুল — ডিফল্ট)</option>
-                  <option value="simple">সহজ বেডসাইড (ডাকুন সহ, কম ভিড়)</option>
-                </select>
-              </label>
-              <label class="ctrl-item">
-                <span>হাইলাইট রঙ ও বর্ডার</span>
-                <div class="ctrl-inline-pair">
-                  <select id="set-hl-theme" class="cg-select">
-                    <option value="amber">সোনালি হলুদ</option>
-                    <option value="cyan">উজ্জ্বল নীল</option>
-                    <option value="coral">গোলাপি-কমলা</option>
-                  </select>
-                  <select id="set-hl-size" class="cg-select">
-                    <option value="normal">সাধারণ (৩px)</option>
-                    <option value="thick">পুরু (৪px)</option>
-                    <option value="extra">অতিরিক্ত (৬px)</option>
-                  </select>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <div class="settings-group-card">
-            <h3 class="settings-group-title">🔤 অক্ষর ও ফন্ট</h3>
-            <div class="settings-group-fields">
-              <label class="ctrl-item">
-                <span>কিবোর্ড ফন্ট</span>
-                <select id="set-kbd-font" class="cg-select"></select>
-              </label>
-              <label class="ctrl-item">
-                <span>কিবোর্ড আকার (<span id="val-kbd-size">২৮</span>px)</span>
-                <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
-              </label>
-              <label class="ctrl-item">
-                <span>লেখার ফন্ট</span>
-                <select id="set-editor-font" class="cg-select"></select>
-              </label>
-              <label class="ctrl-item">
-                <span>লেখার আকার (<span id="val-editor-size">২৮</span>px)</span>
-                <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
-              </label>
-            </div>
-          </div>
-
-          <div class="settings-group-card">
-            <h3 class="settings-group-title">⏱ স্ক্যান গতি ও সুইচ</h3>
-            <div class="settings-group-fields">
-              <label class="ctrl-item">
-                <span>স্ক্যান গতি (<span id="val-dwell">১০০০</span> ms)</span>
-                <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
-              </label>
-              <label class="ctrl-item">
-                <span>সেশন সুইচ লেবেল (শুধু লগ)</span>
-                <select id="set-session-label" class="cg-select">
-                  <option value="hand">হাত (Hand switch)</option>
-                  <option value="foot">পা (Foot pedal)</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <div class="settings-group-card">
-            <h3 class="settings-group-title">🔊 শব্দ ও বাংলা ভয়েস</h3>
-            <div class="settings-group-fields">
-              <label class="ctrl-item">
-                <span>সুইচ চাপার শব্দ (Audio Beep)</span>
-                <select id="set-sound-feedback" class="cg-select">
-                  <option value="false">বন্ধ</option>
-                  <option value="true">চালু (হালকা বিপ)</option>
-                </select>
-              </label>
-              <label class="ctrl-item">
-                <span>শব্দ সম্পন্ন হলে ভয়েসে বলবে</span>
-                <select id="set-auto-speak" class="cg-select">
-                  <option value="false">বন্ধ (শুধু 'বলুন' চাপলে)</option>
-                  <option value="true">চালু (প্রতিটি শব্দ শেষে বলবে)</option>
-                </select>
-              </label>
-              <label class="ctrl-item">
-                <span>বাংলা ভয়েস (TTS)</span>
-                <select id="set-voice" class="cg-select"></select>
-              </label>
-              <label class="ctrl-item">
-                <span>অনলাইন AI পরামর্শ (Gemini)</span>
-                <select id="set-gemini-enabled" class="cg-select">
-                  <option value="true">চালু (অনলাইনে সহায়তা · অফলাইনে স্থানীয়)</option>
-                  <option value="false">বন্ধ (শুধু স্থানীয় পরামর্শ)</option>
-                </select>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- Scannable Single-Switch Settings Grid -->
-        <div class="settings-section-bar">
-          <span class="settings-section-title">এক-সুইচ স্ক্যান কন্ট্রোল (Space দিয়ে পরিবর্তন করুন)</span>
-          <span class="settings-section-hint"><span class="toggle-dot-sample">●</span> সবুজ মানে চালু · <span class="toggle-dot-sample-off">○</span> বন্ধ</span>
+          <span class="settings-section-title">রোগীর সহজ সেটিংস (এক-সুইচ Space দিয়ে পরিবর্তন করুন)</span>
+          <span class="settings-section-hint"><span class="toggle-dot-sample">●</span> চালু · <span class="toggle-dot-sample-off">○</span> বন্ধ · গতি নিরাপদ সীমায় থাকে</span>
         </div>
         <div id="settings-scan-rows" class="scan-rows scan-rows--settings-grouped"></div>
+
+        <!-- Calm Tabbed Caregiver Settings (5 sections, one visible at a time) -->
+        <div class="settings-section-bar">
+          <span class="settings-section-title">পরিচর্যাকারী সেটিংস (মাউস / টাচ দিয়ে সাজান)</span>
+          <span class="settings-section-hint">সব পরিবর্তন স্বয়ংক্রিয়ভাবে সেভ থাকে · কোনো অপশন বাদ পড়েনি</span>
+        </div>
+
+        <nav class="cg-settings-tabs" aria-label="Caregiver settings sections" role="tablist">
+          <button class="cg-tab is-active" type="button" role="tab" data-cg-tab="patient">১. রোগী</button>
+          <button class="cg-tab" type="button" role="tab" data-cg-tab="appearance">২. দেখা</button>
+          <button class="cg-tab" type="button" role="tab" data-cg-tab="audio">৩. ভয়েস ও শব্দ</button>
+          <button class="cg-tab" type="button" role="tab" data-cg-tab="keyboard">৪. কিবোর্ড</button>
+          <button class="cg-tab" type="button" role="tab" data-cg-tab="account">৫. অ্যাকাউন্ট ও ডেটা</button>
+        </nav>
+
+        <div class="cg-tab-panels">
+          <!-- Tab 1: Patient -->
+          <div class="cg-tab-panel is-active" data-cg-panel="patient">
+            <div class="settings-preset-bar">
+              <span class="preset-label">দ্রুত প্রিসেট:</span>
+              <button class="btn-preset" type="button" data-preset="comfort">আরামদায়ক</button>
+              <button class="btn-preset" type="button" data-preset="low_vision">কম দৃষ্টি</button>
+              <button class="btn-preset" type="button" data-preset="fast">দ্রুত ব্যবহারকারী</button>
+            </div>
+            <div class="settings-group-card">
+              <h3 class="settings-group-title">সুইচ, স্ক্যান গতি ও নিরাপদ সীমা</h3>
+              <div class="settings-group-fields cg-fields-2col">
+                <label class="ctrl-item">
+                  <span>স্ক্যান গতি (<span id="val-dwell">১০০০</span> ms)</span>
+                  <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
+                </label>
+                <label class="ctrl-item">
+                  <span>সেশন সুইচ লেবেল (শুধু লগ)</span>
+                  <select id="set-session-label" class="cg-select">
+                    <option value="hand">হাত (Hand switch)</option>
+                    <option value="foot">পা (Foot pedal)</option>
+                  </select>
+                </label>
+                <label class="ctrl-item">
+                  <span>রোগীর ন্যূনতম গতি সীমা (<span id="val-min-dwell">৮০০</span> ms)</span>
+                  <input id="set-min-dwell" class="cg-range" type="range" min="500" max="2000" step="100" />
+                </label>
+                <label class="ctrl-item">
+                  <span>রোগীর সর্বোচ্চ গতি সীমা (<span id="val-max-dwell">২৫০০</span> ms)</span>
+                  <input id="set-max-dwell" class="cg-range" type="range" min="1000" max="3000" step="100" />
+                </label>
+              </div>
+              <div class="cg-action-strip">
+                <button id="btn-cg-adaptive" class="btn-utility" type="button">বেসলাইন ও স্বয়ংক্রিয় গতি</button>
+                <button id="btn-cg-test-switch" class="btn-utility" type="button">সুইচ পরীক্ষা</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Appearance -->
+          <div class="cg-tab-panel" data-cg-panel="appearance">
+            <div class="settings-group-card">
+              <h3 class="settings-group-title">থিম, ফন্ট ও হাইলাইট</h3>
+              <div class="settings-group-fields cg-fields-2col">
+                <label class="ctrl-item">
+                  <span>রঙের থিম</span>
+                  <select id="set-app-theme" class="cg-select">
+                    <option value="day">দিনের আলো (ডিফল্ট)</option>
+                    <option value="cream">চোখ-সহনীয় ক্রিম</option>
+                    <option value="dark">ডার্ক স্লেট</option>
+                    <option value="contrast">উচ্চ কনট্রাস্ট</option>
+                  </select>
+                </label>
+                <label class="ctrl-item">
+                  <span>হাইলাইট রঙ ও বর্ডার</span>
+                  <div class="ctrl-inline-pair">
+                    <select id="set-hl-theme" class="cg-select">
+                      <option value="amber">সোনালি হলুদ</option>
+                      <option value="cyan">উজ্জ্বল নীল</option>
+                      <option value="coral">গোলাপি-কমলা</option>
+                    </select>
+                    <select id="set-hl-size" class="cg-select">
+                      <option value="normal">সাধারণ (৩px)</option>
+                      <option value="thick">পুরু (৪px)</option>
+                      <option value="extra">অতিরিক্ত (৬px)</option>
+                    </select>
+                  </div>
+                </label>
+                <label class="ctrl-item">
+                  <span>কিবোর্ড ফন্ট</span>
+                  <select id="set-kbd-font" class="cg-select"></select>
+                </label>
+                <label class="ctrl-item">
+                  <span>কিবোর্ড আকার (<span id="val-kbd-size">২৮</span>px)</span>
+                  <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
+                </label>
+                <label class="ctrl-item">
+                  <span>লেখার ফন্ট</span>
+                  <select id="set-editor-font" class="cg-select"></select>
+                </label>
+                <label class="ctrl-item">
+                  <span>লেখার আকার (<span id="val-editor-size">২৮</span>px)</span>
+                  <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Audio & Voice -->
+          <div class="cg-tab-panel" data-cg-panel="audio">
+            <div class="settings-group-card">
+              <h3 class="settings-group-title">ভয়েস ও শব্দ</h3>
+              <div class="settings-group-fields cg-fields-2col">
+                <label class="ctrl-item">
+                  <span>সুইচ চাপার শব্দ</span>
+                  <select id="set-sound-feedback" class="cg-select">
+                    <option value="false">বন্ধ</option>
+                    <option value="true">চালু (হালকা বিপ)</option>
+                  </select>
+                </label>
+                <label class="ctrl-item">
+                  <span>শব্দ সম্পন্ন হলে ভয়েসে বলবে</span>
+                  <select id="set-auto-speak" class="cg-select">
+                    <option value="false">বন্ধ (শুধু 'বলুন' চাপলে)</option>
+                    <option value="true">চালু (প্রতিটি শব্দ শেষে বলবে)</option>
+                  </select>
+                </label>
+                <label class="ctrl-item cg-span-2">
+                  <span>বাংলা ভয়েস (TTS)</span>
+                  <select id="set-voice" class="cg-select"></select>
+                </label>
+              </div>
+              <div class="cg-action-strip">
+                <button id="btn-cg-test-voice" class="btn-utility" type="button">ভয়েস পরীক্ষা করুন</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Keyboard -->
+          <div class="cg-tab-panel" data-cg-panel="keyboard">
+            <div class="settings-group-card">
+              <h3 class="settings-group-title">কিবোর্ড বিন্যাস ও বোর্ড মোড</h3>
+              <div class="settings-group-fields cg-fields-2col">
+                <label class="ctrl-item">
+                  <span>কিবোর্ড বিন্যাস (Write)</span>
+                  <select id="set-write-layout" class="cg-select">
+                    <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
+                    <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই... ক খ গ)</option>
+                  </select>
+                </label>
+                <label class="ctrl-item">
+                  <span>বোর্ড মোড (রোগী সুবিধা)</span>
+                  <select id="set-board-mode" class="cg-select">
+                    <option value="full">সম্পূর্ণ (সব টুল — ডিফল্ট)</option>
+                    <option value="simple">সহজ বেডসাইড (কম ভিড়)</option>
+                  </select>
+                </label>
+              </div>
+              <p class="account-sync-desc">নোট: জরুরি <strong>ডাকুন</strong> বাটন দুটি মোডেই প্রথম সারির প্রথম ঘরে (Row 0, Col 0) স্থির থাকে, যাতে দ্রুত পৌঁছানো যায়।</p>
+            </div>
+          </div>
+
+          <!-- Tab 5: Account & Data -->
+          <div class="cg-tab-panel" data-cg-panel="account">
+            <div id="account-sync-card" class="account-sync-card">
+              <div class="account-sync-info">
+                <div class="account-sync-title-row">
+                  <strong id="account-status-title">অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)</strong>
+                  <span id="personal-model-badge" class="style-pill">শেখা শব্দ: ০ · জোড়া: ০</span>
+                </div>
+                <p id="account-status-desc" class="account-sync-desc">
+                  লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না।
+                </p>
+              </div>
+              <div class="account-sync-actions">
+                <button id="btn-google-login" class="btn-account-primary" type="button" tabindex="-1">Google দিয়ে লগইন</button>
+                <button id="btn-cloud-sync" class="btn-utility is-hidden" type="button" tabindex="-1">এখন সিঙ্ক করুন</button>
+                <button id="btn-google-logout" class="btn-utility is-hidden" type="button" tabindex="-1">লগআউট</button>
+              </div>
+            </div>
+
+            <div class="settings-group-card">
+              <h3 class="settings-group-title">অনলাইন AI পরামর্শ (ঐচ্ছিক) ও ডেটা</h3>
+              <div class="settings-group-fields">
+                <label class="ctrl-item">
+                  <span>Gemini AI পরবর্তী শব্দ পরামর্শ (ডিফল্ট: বন্ধ — গোপনীয়তার জন্য)</span>
+                  <select id="set-gemini-enabled" class="cg-select">
+                    <option value="false">বন্ধ — শুধু স্থানীয় ও আপনার শেখা পরামর্শ (প্রস্তাবিত)</option>
+                    <option value="true">চালু — শেষ ৩টি বাংলা শব্দ অনলাইনে Google Gemini-তে যাবে</option>
+                  </select>
+                </label>
+                <p class="account-sync-desc">
+                  <strong>গোপনীয়তা নোট:</strong> Gemini চালু করলে শেষ ৩টি বাংলা শব্দ Google-এ পাঠানো হয় — ছোট বাক্যে এটি পুরো বাক্যও হতে পারে। বন্ধ থাকলেও অফলাইন ও আপনার শেখা (bigram) পরামর্শ পুরোপুরি কাজ করবে।
+                </p>
+              </div>
+              <div class="cg-action-strip">
+                <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
+                  CSV লগ ডাউনলোড (<span id="log-count">০</span>)
+                </button>
+                <button id="btn-fullscreen" class="btn-utility" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
+                  পূর্ণ স্ক্রিন
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -349,6 +408,7 @@
             <h2 class="panel-title">সাহায্য ও পরিচর্যাকারী নির্দেশিকা (Help)</h2>
             <p class="panel-subtitle">শুরু করার সহজ ৪টি ধাপ — এক-সুইচ ব্যবহারকারী নিচের বাটন দিয়ে সরাসরি লিখুন পাতায় ফিরতে পারেন।</p>
           </div>
+          <button id="btn-replay-guide" class="btn-utility" type="button" tabindex="-1">৩-ধাপ গাইড দেখুন</button>
         </div>
 
         <div class="help-cards-grid">
@@ -443,6 +503,34 @@
       <div class="mobile-notice-actions">
         <button id="btn-mobile-continue" class="btn-mobile-primary" type="button">তবুও এই ফোনেই ব্যবহার করুন (Space)</button>
         <button id="btn-mobile-copy-link" class="btn-mobile-secondary" type="button">🔗 লিংক কপি করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Time 3-Step Patient Welcome Guide (skippable, shown once) -->
+  <div id="overlay-welcome-guide" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-guide-title">
+    <div class="overlay-card welcome-guide-card">
+      <h2 id="welcome-guide-title" class="overlay-title">সহায়-এ স্বাগতম — ৩টি সহজ ধাপ</h2>
+      <div class="welcome-steps-grid">
+        <div class="welcome-step">
+          <span class="welcome-step-num">১</span>
+          <h3>সুইচ চাপুন</h3>
+          <p>হাত বা পায়ের সুইচ (বা <strong>Space</strong>) একবার চাপুন।</p>
+        </div>
+        <div class="welcome-step">
+          <span class="welcome-step-num">২</span>
+          <h3>সারি বাছুন</h3>
+          <p>পছন্দের সারিতে আলো এলে সুইচ চাপুন। জরুরি সাহায্যে <strong>ডাকুন</strong> প্রথম সারির শুরুতেই আছে।</p>
+        </div>
+        <div class="welcome-step">
+          <span class="welcome-step-num">৩</span>
+          <h3>অক্ষর বা শব্দ বাছুন</h3>
+          <p>কাঙ্ক্ষিত অক্ষর বা শব্দে আলো এলে আরেকবার চাপুন।</p>
+        </div>
+      </div>
+      <div class="welcome-guide-actions">
+        <button id="btn-guide-start" class="btn-account-primary" type="button">শুরু করুন (Space)</button>
+        <button id="btn-guide-skip" class="btn-utility" type="button">এড়িয়ে যান</button>
       </div>
     </div>
   </div>

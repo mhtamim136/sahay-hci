@@ -608,6 +608,178 @@ body[data-theme="contrast"] .editor-card {
   transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;
 }
 
+/* Caregiver Settings Tabs, Presets & Sticky Preview */
+.preview-grid--sticky {
+  position: sticky;
+  top: 58px;
+  z-index: 12;
+  background: var(--bg-panel);
+  padding: 6px 0 8px;
+  margin-top: -2px;
+}
+
+.cg-settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: var(--panel-inner-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 4px;
+}
+
+.cg-tab {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cg-tab:hover {
+  color: var(--text-primary);
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.cg-tab.is-active {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0d9488;
+}
+
+.cg-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cg-tab-panel.is-active {
+  display: flex;
+}
+
+.settings-preset-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preset-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.btn-preset {
+  background: var(--panel-inner-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn-preset:hover {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+
+body[data-theme="dark"] .btn-preset:hover,
+body[data-theme="contrast"] .btn-preset:hover {
+  border-color: #5eead4;
+  color: #5eead4;
+}
+
+.cg-fields-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px 14px !important;
+}
+
+.cg-span-2 {
+  grid-column: 1 / -1;
+}
+
+.cg-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+/* First-Time 3-Step Welcome Guide */
+.welcome-guide-card {
+  max-width: 720px;
+}
+
+.welcome-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-step {
+  background: var(--panel-inner-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.welcome-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.welcome-step h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.welcome-step p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.welcome-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+  .preview-grid--sticky {
+    position: static;
+  }
+  .cg-fields-2col,
+  .welcome-steps-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .cg-span-2 {
+    grid-column: auto;
+  }
+}
+
 .scan-row--suggestion {
   grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
 }
@@ -774,9 +946,65 @@ body[data-theme="contrast"] .scan-key--kar-dynamic.scan-key--hasanta {
   border-color: #93c5fd;
 }
 
+.sahay-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.scan-key--role-emergency {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0d9488;
+  font-weight: 700;
+}
+
+body[data-theme="contrast"] .scan-key--role-emergency {
+  background: #0d9488;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+/* Highlight-is-Hero: gently dim non-active rows during row scanning (disabled on High Contrast) */
+.scan-rows.is-scanning-rows .scan-row:not(.scan-row-active) {
+  opacity: 0.72;
+  transition: opacity 0.14s ease;
+}
+
+body[data-theme="contrast"] .scan-rows.is-scanning-rows .scan-row {
+  opacity: 1 !important;
+}
+
+/* Subtle scan progress bar at bottom edge of active cell */
+@keyframes scanProgressFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.scan-key.scan-cell-active {
+  position: relative;
+  overflow: hidden;
+}
+
+.scan-key.scan-cell-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5px;
+  background: currentColor;
+  opacity: 0.5;
+  transform-origin: left center;
+  animation: scanProgressFill var(--scan-wait-ms, 1000ms) linear forwards;
+}
+
 .scan-key-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 0.9em;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 /* Active column highlight (distinct from row border!) */
@@ -1841,7 +2069,179 @@ body[data-theme="contrast"] .practice-typed-box {
     font-size: clamp(16px, 4.8vw, 21px);
     padding: 2px 3px;
   }
-  .scan-row--suggestion {
+  /* Caregiver Settings Tabs, Presets & Sticky Preview */
+.preview-grid--sticky {
+  position: sticky;
+  top: 58px;
+  z-index: 12;
+  background: var(--bg-panel);
+  padding: 6px 0 8px;
+  margin-top: -2px;
+}
+
+.cg-settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: var(--panel-inner-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 4px;
+}
+
+.cg-tab {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cg-tab:hover {
+  color: var(--text-primary);
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.cg-tab.is-active {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0d9488;
+}
+
+.cg-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cg-tab-panel.is-active {
+  display: flex;
+}
+
+.settings-preset-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preset-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.btn-preset {
+  background: var(--panel-inner-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.btn-preset:hover {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+
+body[data-theme="dark"] .btn-preset:hover,
+body[data-theme="contrast"] .btn-preset:hover {
+  border-color: #5eead4;
+  color: #5eead4;
+}
+
+.cg-fields-2col {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px 14px !important;
+}
+
+.cg-span-2 {
+  grid-column: 1 / -1;
+}
+
+.cg-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+/* First-Time 3-Step Welcome Guide */
+.welcome-guide-card {
+  max-width: 720px;
+}
+
+.welcome-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.welcome-step {
+  background: var(--panel-inner-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.welcome-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.welcome-step h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.welcome-step p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.welcome-guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+  .preview-grid--sticky {
+    position: static;
+  }
+  .cg-fields-2col,
+  .welcome-steps-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .cg-span-2 {
+    grid-column: auto;
+  }
+}
+
+.scan-row--suggestion {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .scan-row--cmd {

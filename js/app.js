@@ -22,9 +22,11 @@ import {
   buildPhraseBoardRows,
   buildSettingsRows,
   SETTINGS_ROW_GROUPS,
+  SETTINGS_PRESETS,
   buildHelpRows,
   buildPracticeRows,
 } from "./layout.js";
+import { createSvgIcon } from "./icons.js";
 import {
   COVERAGE_20_SENTENCES,
   predictKlmSentence,
@@ -212,12 +214,25 @@ const dom = {
   valEditorSize: document.getElementById("val-editor-size"),
   setDwell: document.getElementById("set-dwell"),
   valDwell: document.getElementById("val-dwell"),
+  setMinDwell: document.getElementById("set-min-dwell"),
+  valMinDwell: document.getElementById("val-min-dwell"),
+  setMaxDwell: document.getElementById("set-max-dwell"),
+  valMaxDwell: document.getElementById("val-max-dwell"),
   setHlTheme: document.getElementById("set-hl-theme"),
   setHlSize: document.getElementById("set-hl-size"),
   setSessionLabel: document.getElementById("set-session-label"),
   setVoice: document.getElementById("set-voice"),
   setGeminiEnabled: document.getElementById("set-gemini-enabled"),
   settingsScanRows: document.getElementById("settings-scan-rows"),
+  cgTabs: [...document.querySelectorAll(".cg-tab")],
+  cgPanels: [...document.querySelectorAll(".cg-tab-panel")],
+  btnCgAdaptive: document.getElementById("btn-cg-adaptive"),
+  btnCgTestSwitch: document.getElementById("btn-cg-test-switch"),
+  btnCgTestVoice: document.getElementById("btn-cg-test-voice"),
+  btnReplayGuide: document.getElementById("btn-replay-guide"),
+  overlayWelcomeGuide: document.getElementById("overlay-welcome-guide"),
+  btnGuideStart: document.getElementById("btn-guide-start"),
+  btnGuideSkip: document.getElementById("btn-guide-skip"),
   // Account & AI DOM
   btnAuthHeader: document.getElementById("btn-auth-header"),
   accountStatusTitle: document.getElementById("account-status-title"),
@@ -509,6 +524,10 @@ function syncSettingsControls() {
   if (dom.valEditorSize) dom.valEditorSize.textContent = toBnDigits(settings.editorFontSize);
   if (dom.setDwell) dom.setDwell.value = String(settings.dwellMs);
   if (dom.valDwell) dom.valDwell.textContent = toBnDigits(settings.dwellMs);
+  if (dom.setMinDwell) dom.setMinDwell.value = String(settings.patientMinDwell ?? 800);
+  if (dom.valMinDwell) dom.valMinDwell.textContent = toBnDigits(settings.patientMinDwell ?? 800);
+  if (dom.setMaxDwell) dom.setMaxDwell.value = String(settings.patientMaxDwell ?? 2500);
+  if (dom.valMaxDwell) dom.valMaxDwell.textContent = toBnDigits(settings.patientMaxDwell ?? 2500);
   updatePersonalModelBadge();
   if (dom.setHlTheme) dom.setHlTheme.value = settings.highlightTheme;
   if (dom.setHlSize) dom.setHlSize.value = settings.highlightSize;
@@ -648,7 +667,10 @@ function syncGridCommandLabels(targetGrid, rows) {
       if (!btn || !item || item.kind !== "cmd") return;
       const iconEl = btn.querySelector(".scan-key-icon");
       if (iconEl && item.icon !== undefined) {
-        iconEl.textContent = item.icon;
+        iconEl.innerHTML = "";
+        const svg = createSvgIcon(item.icon, 16);
+        if (svg) iconEl.appendChild(svg);
+        else iconEl.textContent = item.icon;
       }
       const labelEl = btn.querySelector(".scan-key-label");
       if (labelEl) {
@@ -697,7 +719,9 @@ function createKeyButton(item, signPreview = null) {
     if (item.icon) {
       const iconSpan = document.createElement("span");
       iconSpan.className = "scan-key-icon";
-      iconSpan.textContent = item.icon;
+      const svg = createSvgIcon(item.icon, 16);
+      if (svg) iconSpan.appendChild(svg);
+      else iconSpan.textContent = item.icon;
       btn.appendChild(iconSpan);
     }
     const labelSpan = document.createElement("span");
@@ -919,7 +943,10 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
 
   const clearHighlights = () => {
     const { rowEls, cellEls } = getDomGrid();
-    rowEls.forEach((el) => el.classList.remove("scan-row-active"));
+    rowEls.forEach((el) => {
+      el.classList.remove("scan-row-active");
+      el.parentElement?.classList?.remove("is-scanning-rows");
+    });
     cellEls.forEach((r) => r.forEach((c) => c.classList.remove("scan-cell-active")));
     activeRow = -1;
     activeCell = null;
@@ -933,6 +960,7 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       const { rowEls } = getDomGrid();
       if (rowEls[r]) {
         rowEls[r].classList.add("scan-row-active");
+        rowEls[r].parentElement?.classList?.add("is-scanning-rows");
         const allowAutoScroll =
           currentTab !== "settings" &&
           !suppressScanScroll &&
@@ -955,6 +983,8 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       if (rowEls[r]) rowEls[r].classList.add("scan-row-active");
       const cell = cellEls[r]?.[c];
       if (cell) {
+        const waitMs = c === 0 ? Math.round(settings.dwellMs * 1.5) : settings.dwellMs;
+        cell.style.setProperty("--scan-wait-ms", `${waitMs}ms`);
         cell.classList.add("scan-cell-active");
         const allowAutoScroll =
           currentTab !== "settings" &&
@@ -2231,11 +2261,13 @@ function handleSelectItem(item, meta) {
       } else if (item.cmd === "editor_size_up") {
         updateSettings({ editorFontSize: Math.min(48, settings.editorFontSize + 2) }, opts);
       } else if (item.cmd === "dwell_faster") {
-        const nextDwell = Math.max(500, settings.dwellMs - 200);
+        const minBound = Number(settings.patientMinDwell) || 800;
+        const nextDwell = Math.max(minBound, settings.dwellMs - 200);
         logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
         updateSettings({ dwellMs: nextDwell }, opts);
       } else if (item.cmd === "dwell_slower") {
-        const nextDwell = Math.min(3000, settings.dwellMs + 200);
+        const maxBound = Number(settings.patientMaxDwell) || 2500;
+        const nextDwell = Math.min(maxBound, settings.dwellMs + 200);
         logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
         updateSettings({ dwellMs: nextDwell }, opts);
       } else if (item.cmd === "cycle_hl_theme") {
@@ -2628,10 +2660,49 @@ function dismissMobileNotice() {
   }
 }
 
+function isWelcomeGuideVisible() {
+  return Boolean(
+    dom.overlayWelcomeGuide && !dom.overlayWelcomeGuide.classList.contains("is-hidden")
+  );
+}
+
+function dismissWelcomeGuide({ resume = true } = {}) {
+  dom.overlayWelcomeGuide?.classList.add("is-hidden");
+  try {
+    localStorage.setItem("sahay_guide_seen_v1", "1");
+  } catch {}
+  if (resume && !caregiverMode && !activeOverlay && !isMobileNoticeVisible()) {
+    getActiveScanner()?.resume();
+  }
+}
+
+function openWelcomeGuide() {
+  dom.overlayWelcomeGuide?.classList.remove("is-hidden");
+  writeScanner.pause("welcome_guide");
+  tabScanner?.pause("welcome_guide");
+}
+
+function switchCaregiverTab(tabKey) {
+  dom.cgTabs.forEach((btn) => {
+    const active = btn.dataset.cgTab === tabKey;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  dom.cgPanels.forEach((panel) => {
+    panel.classList.toggle("is-active", panel.dataset.cgPanel === tabKey);
+  });
+}
+
 // Global USB HID keyboard listener (Section 6.5)
 window.addEventListener("keydown", (e) => {
   const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
   if (inField) return;
+
+  if (e.code === "Escape" && isWelcomeGuideVisible()) {
+    e.preventDefault();
+    dismissWelcomeGuide();
+    return;
+  }
 
   if (e.code === "Escape" && activeOverlay) {
     e.preventDefault();
@@ -2645,6 +2716,14 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Space" || e.code === "Enter") {
       e.preventDefault();
       if (!e.repeat) dismissMobileNotice();
+    }
+    return;
+  }
+
+  if (isWelcomeGuideVisible()) {
+    if (e.code === "Space" || e.code === "Enter") {
+      e.preventDefault();
+      if (!e.repeat) dismissWelcomeGuide();
     }
     return;
   }
@@ -2795,6 +2874,66 @@ bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
 bindSettingControl(dom.setEditorFont, (el) => ({ editorFont: el.value }));
 bindSettingControl(dom.setEditorSize, (el) => ({ editorFontSize: Number(el.value) }));
 bindSettingControl(dom.setDwell, (el) => ({ dwellMs: Number(el.value) }));
+bindSettingControl(dom.setMinDwell, (el) => ({ patientMinDwell: Number(el.value) }));
+bindSettingControl(dom.setMaxDwell, (el) => ({ patientMaxDwell: Number(el.value) }));
+
+// Caregiver Settings Tabs & Ready Presets
+dom.cgTabs.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchCaregiverTab(btn.dataset.cgTab);
+    if (btn.dataset.cgTab === "account") preloadFirebase();
+    btn.blur();
+  });
+});
+
+document.querySelectorAll(".btn-preset").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const preset = SETTINGS_PRESETS[btn.dataset.preset];
+    if (!preset) return;
+    updateSettings({ ...preset.patch }, { rebuildScanGrid: true });
+    showFeedback(`✓ “${preset.label}” প্রিসেট চালু হয়েছে।`);
+    btn.blur();
+  });
+});
+
+dom.btnCgAdaptive?.addEventListener("click", () => {
+  openOverlay("adaptive");
+  dom.btnCgAdaptive.blur();
+});
+
+dom.btnCgTestSwitch?.addEventListener("click", () => {
+  switchTestCount++;
+  if (dom.switchTestBadge) {
+    dom.switchTestBadge.textContent = `সুইচ পরীক্ষা: ${toBnDigits(switchTestCount)} বার ✓`;
+  }
+  showFeedback(`✓ সুইচ কাজ করছে! (${toBnDigits(switchTestCount)} বার পরীক্ষিত)`);
+  dom.btnCgTestSwitch.blur();
+});
+
+dom.btnCgTestVoice?.addEventListener("click", () => {
+  const res = tts.speak("সহায় বাংলা যোগাযোগ সহায়ক পরীক্ষা");
+  if (!res.ok) {
+    showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
+  } else {
+    showFeedback("বাংলা ভয়েস পরীক্ষা চলছে…");
+  }
+  dom.btnCgTestVoice.blur();
+});
+
+dom.btnReplayGuide?.addEventListener("click", () => {
+  openWelcomeGuide();
+  dom.btnReplayGuide.blur();
+});
+
+dom.btnGuideStart?.addEventListener("click", () => {
+  dismissWelcomeGuide();
+  dom.btnGuideStart.blur();
+});
+
+dom.btnGuideSkip?.addEventListener("click", () => {
+  dismissWelcomeGuide();
+  dom.btnGuideSkip.blur();
+});
 bindSettingControl(dom.setHlTheme, (el) => ({ highlightTheme: el.value }));
 bindSettingControl(dom.setHlSize, (el) => ({ highlightSize: el.value }));
 bindSettingControl(dom.setSessionLabel, (el) => ({ sessionLabel: el.value }));
@@ -2963,8 +3102,7 @@ dom.btnAuthHeader?.addEventListener("click", () => {
   preloadFirebase();
   closeOverlay({ resumeWrite: false });
   switchTab("settings");
-  const card = document.getElementById("account-sync-card");
-  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  switchCaregiverTab("account");
   dom.btnAuthHeader.blur();
 });
 
@@ -3050,10 +3188,18 @@ async function initApp() {
     10,
     personalModel
   );
-  const startScan = !isMobileNoticeVisible();
+  let guideSeen = false;
+  try {
+    guideSeen = localStorage.getItem("sahay_guide_seen_v1") === "1";
+  } catch {}
+  const showGuide = !guideSeen && !isMobileNoticeVisible();
+  const startScan = !isMobileNoticeVisible() && !showGuide;
   rebuildWriteKeyboard({ restart: startScan });
   if (!startScan) {
-    writeScanner.pause("mobile_notice");
+    writeScanner.pause(showGuide ? "welcome_guide" : "mobile_notice");
+  }
+  if (showGuide) {
+    openWelcomeGuide();
   }
   if (loadFailed.length > 0) {
     showFeedback(`⚠ ${loadFailed.join(" ও ")} লোড হয়নি — ইন্টারনেট বা রিফ্রেশ করে আবার চেষ্টা করুন।`, true, {
@@ -3061,6 +3207,11 @@ async function initApp() {
     });
   }
   updateLogCount();
+
+  // Register update-safe offline PWA service worker
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
 
   // Handle redirect fallback completion or restore previous Google session non-blockingly
   checkRedirectLoginResult()

@@ -157,39 +157,35 @@ export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
   if (boardMode === "simple") {
     if (page === 2) {
       return [
-        cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-        cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
-        cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
-        cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
-        cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+        cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
+        cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
+        cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
+        cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
       ];
     }
     return [
-      cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-      cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
-      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
+      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
     ];
   }
   if (page === 2) {
     return [
-      cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-      cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
-      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "✎" }),
-      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
-      cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
+      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
+      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
+      cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
     ];
   }
   return [
-    cmd("undo", "বাতিল", { role: "undo", icon: "↶" }),
-    cmd("quick_call", "ডাকুন", { role: "speak", icon: "🔔" }),
-    cmd("format_menu", "ফরম্যাট", { role: "format", icon: "✎" }),
-    cmd("export_pdf", "PDF", { role: "export", icon: "📄" }),
-    cmd("export_docx", "Word", { role: "export", icon: "📝" }),
-    cmd("adaptive_menu", "গতি", { role: "nav", icon: "⚡" }),
-    cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "🗑" }),
-    cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+    cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
+    cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
+    cmd("export_pdf", "PDF", { role: "export", icon: "fileText" }),
+    cmd("export_docx", "Word", { role: "export", icon: "fileText" }),
+    cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
+    cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
+    cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
   ];
 }
 
@@ -672,94 +668,101 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
  * Caregiver Mode toggle intentionally stays pointer-only so single-switch users never trap themselves).
  */
 export const SETTINGS_ROW_GROUPS = [
-  "🎨 দৃশ্য, বিন্যাস ও বোর্ড",
-  "✨ হাইলাইট ও সুইচ লেবেল",
-  "🔤 কিবোর্ডের ফন্ট ও আকার",
-  "📝 লেখার ঘরের ফন্ট ও আকার",
-  "⏱ স্ক্যান গতি ও অ্যাডাপটিভ",
-  "🔊 শব্দ, অটো-স্পিক ও বাংলা ভয়েস",
-  "↩ নেভিগেশন",
+  "গতি ও অক্ষরের আকার (রোগীর জন্য নিরাপদ)",
+  "শব্দ ও নেভিগেশন",
 ];
 
-export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voiceSummary }) {
-  const hlLabels = { amber: "সোনালি", cyan: "নীল", coral: "গোলাপি" };
-  const szLabels = { normal: "সাধারণ", thick: "পুরু", extra: "অতিরিক্ত পুরু" };
-  const themeLabels = { dark: "ডার্ক স্লেট", day: "দিনের আলো", cream: "ক্রিম", contrast: "উচ্চ কনট্রাস্ট" };
+/**
+ * Minimal, lockout-safe single-switch Settings rows for the patient.
+ * Full advanced/theme/layout/AI/account options stay safely in Caregiver Settings tabs.
+ */
+export function buildPatientSettingsRows({ settings }) {
+  const minD = Number(settings.patientMinDwell) || 800;
+  const maxD = Number(settings.patientMaxDwell) || 2500;
+  const slowerMs = Math.min(maxD, settings.dwellMs + 200);
+  const fasterMs = Math.max(minD, settings.dwellMs - 200);
   return [
-    // Group 1 (Row 0): Appearance & Board
     [
-      cmd("cycle_app_theme", `থিম: ${themeLabels[settings.appTheme] || "দিনের আলো"}`, { role: "tool", icon: "🎨" }),
-      cmd(
-        "toggle_write_layout",
-        `বিন্যাস: ${settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক (ক, খ, গ)" : "ফ্রিকোয়েন্সি (দ্রুত)"}`,
-        { role: "tool", active: settings.writeLayout === "alphabetical", icon: "⌨" }
-      ),
-      cmd(
-        "toggle_board_mode",
-        `সহজ বোর্ড: ${settings.boardMode === "simple" ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: settings.boardMode === "simple", icon: "🧩" }
-      ),
+      cmd("dwell_slower", `ধীর (${toBnDigits(slowerMs)}ms)`, { role: "tool", icon: "clock" }),
+      cmd("dwell_faster", `দ্রুত (${toBnDigits(fasterMs)}ms)`, { role: "tool", icon: "zap" }),
+      cmd("kbd_size_up", `অক্ষর বড় (${toBnDigits(settings.kbdFontSize)}px +)`, { role: "tool", icon: "plus" }),
+      cmd("kbd_size_down", `অক্ষর ছোট (${toBnDigits(settings.kbdFontSize)}px −)`, { role: "tool", icon: "minus" }),
     ],
-    // Group 1b (Row 1): Highlight & Switch Label
-    [
-      cmd("cycle_hl_theme", `হাইলাইট: ${hlLabels[settings.highlightTheme] || "সোনালি"}`, { role: "tool", icon: "✨" }),
-      cmd("cycle_hl_size", `বর্ডার: ${szLabels[settings.highlightSize] || "পুরু"}`, { role: "tool", icon: "▢" }),
-      cmd(
-        "toggle_session_label",
-        `সুইচ লেবেল: ${settings.sessionLabel === "foot" ? "পা (Foot)" : "হাত (Hand)"}`,
-        { role: "tool", icon: "🎛" }
-      ),
-    ],
-    // Group 2 (Row 2-3): Keyboard & Editor Fonts
-    [
-      cmd("cycle_kbd_font", `কিবোর্ড ফন্ট: ${settings.kbdFont}`, { role: "tool", icon: "Aa" }),
-      cmd("kbd_size_down", `কিবোর্ড ছোট (${toBnDigits(settings.kbdFontSize)}px −)`, { role: "tool" }),
-      cmd("kbd_size_up", `কিবোর্ড বড় (${toBnDigits(settings.kbdFontSize)}px +)`, { role: "tool" }),
-    ],
-    [
-      cmd("cycle_editor_font", `লেখার ফন্ট: ${settings.editorFont}`, { role: "tool", icon: "Aa" }),
-      cmd("editor_size_down", `লেখা ছোট (${toBnDigits(settings.editorFontSize)}px −)`, { role: "tool" }),
-      cmd("editor_size_up", `লেখা বড় (${toBnDigits(settings.editorFontSize)}px +)`, { role: "tool" }),
-    ],
-    // Group 3 (Row 4): Scanning Speed & Adaptive
-    [
-      cmd("dwell_faster", `দ্রুত (${toBnDigits(Math.max(500, settings.dwellMs - 200))}ms −)`, { role: "tool", icon: "⚡" }),
-      cmd("dwell_slower", `ধীর (${toBnDigits(Math.min(3000, settings.dwellMs + 200))}ms +)`, { role: "tool", icon: "🐢" }),
-      cmd("start_baseline", "বেসলাইন মাপুন", { role: "tool", icon: "⏱" }),
-      cmd(
-        "toggle_adaptive",
-        adaptiveEnabled ? "স্বয়ংক্রিয় গতি: চালু" : hasBaseline ? "স্বয়ংক্রিয় গতি: বন্ধ" : "আগে বেসলাইন মাপুন",
-        { role: "tool", active: Boolean(adaptiveEnabled) }
-      ),
-    ],
-    // Group 4 (Row 5): Sound, Auto-Speak, Gemini AI & Bangla Voice
     [
       cmd(
         "toggle_sound_feedback",
         `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: Boolean(settings.soundFeedback), icon: "🔔" }
+        { role: "tool", active: Boolean(settings.soundFeedback), icon: "bell" }
       ),
       cmd(
         "toggle_auto_speak",
         `শব্দ বলবে: ${settings.autoSpeakWord ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: Boolean(settings.autoSpeakWord), icon: "🗣" }
+        { role: "tool", active: Boolean(settings.autoSpeakWord), icon: "volume" }
       ),
-      cmd(
-        "toggle_gemini",
-        `AI পরামর্শ: ${settings.geminiEnabled !== false ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: settings.geminiEnabled !== false, icon: "✨" }
-      ),
-      cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "tool", icon: "🔊" }),
-      cmd("test_voice", "ভয়েস পরীক্ষা", { role: "tool", icon: "▶" }),
-      cmd("test_switch", "সুইচ পরীক্ষা", { role: "tool", icon: "✓" }),
-    ],
-    // Global navigation
-    [
-      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
-      cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "arrowLeft" }),
+      cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
     ],
   ];
+}
+
+export const SETTINGS_PRESETS = {
+  comfort: {
+    id: "comfort",
+    label: "আরামদায়ক",
+    desc: "দিনের আলো, সহজ বেডসাইড বোর্ড ও শান্ত গতি (১২০০ ms)",
+    patch: {
+      appTheme: "day",
+      boardMode: "simple",
+      writeLayout: "frequency",
+      kbdFontSize: 30,
+      editorFontSize: 30,
+      dwellMs: 1200,
+      patientMinDwell: 800,
+      patientMaxDwell: 2500,
+      highlightTheme: "amber",
+      highlightSize: "thick",
+    },
+  },
+  low_vision: {
+    id: "low_vision",
+    label: "কম দৃষ্টি",
+    desc: "উচ্চ কনট্রাস্ট, বড় অক্ষর (৩৮px) ও অতিরিক্ত পুরু হাইলাইট",
+    patch: {
+      appTheme: "contrast",
+      boardMode: "simple",
+      writeLayout: "frequency",
+      kbdFontSize: 38,
+      editorFontSize: 38,
+      dwellMs: 1400,
+      patientMinDwell: 1000,
+      patientMaxDwell: 2800,
+      highlightTheme: "amber",
+      highlightSize: "extra",
+    },
+  },
+  fast: {
+    id: "fast",
+    label: "দ্রুত ব্যবহারকারী",
+    desc: "সম্পূর্ণ বোর্ড, দ্রুত গতি (৮০০ ms) ও সুস্পষ্ট অক্ষর",
+    patch: {
+      appTheme: "day",
+      boardMode: "full",
+      writeLayout: "frequency",
+      kbdFontSize: 26,
+      editorFontSize: 26,
+      dwellMs: 800,
+      patientMinDwell: 500,
+      patientMaxDwell: 2000,
+      highlightTheme: "cyan",
+      highlightSize: "thick",
+    },
+  },
+};
+
+export function buildSettingsRows(ctx) {
+  // Keep legacy export name pointing cleanly to the safe patient switch rows
+  return buildPatientSettingsRows(ctx);
 }
 
 /**
@@ -791,16 +794,20 @@ export function buildWriteRows({
   const allSugs = (suggestions || []).slice(0, 10);
   const useMorePage = allSugs.length > 5 && suggestionPage === 1;
   const pageWords = useMorePage ? allSugs.slice(5, 10) : allSugs.slice(0, 5);
-  const suggestionRow = pageWords.map((word) => ({
-    kind: "suggestion",
-    word: nfc(word),
-    display: nfc(word),
-  }));
+  // Emergency Call sits at FIXED Row 0, Col 0 (~3.0s at 1000ms dwell, down from 10-13s!)
+  const suggestionRow = [
+    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+    ...pageWords.map((word) => ({
+      kind: "suggestion",
+      word: nfc(word),
+      display: nfc(word),
+    })),
+  ];
   if (allSugs.length > 5) {
     suggestionRow.push(
       useMorePage
-        ? cmd("more_words", "আগের ৫", { role: "page", icon: "↩" })
-        : cmd("more_words", "আরও শব্দ", { role: "page", icon: "➜" })
+        ? cmd("more_words", "আগের ৫", { role: "page", icon: "arrowLeft" })
+        : cmd("more_words", "আরও শব্দ", { role: "page", icon: "arrowRight" })
     );
   }
   const isAlpha = writeLayout === "alphabetical";

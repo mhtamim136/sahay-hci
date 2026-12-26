@@ -1,0 +1,20 @@
+{
+  "name": "সহায় (Sahay) — বাংলা এক-সুইচ কিবোর্ড",
+  "short_name": "সহায় · Sahay",
+  "description": "অসুস্থ ও প্যারালাইজড রোগীদের জন্য বাংলা এক-সুইচ AAC যোগাযোগ সহায়ক",
+  "lang": "bn",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e9eff5",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

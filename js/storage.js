@@ -60,7 +60,9 @@ export const DEFAULT_SETTINGS = {
   boardMode: "full",           // "full" | "simple" (bedside clutter-free mode)
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
   autoSpeakWord: false,        // Optional: automatically speak completed words in Write mode
-  geminiEnabled: true,         // Online-only helper; offline always falls back to local prediction
+  geminiEnabled: false,        // Strict privacy opt-in: sends last 3 Bangla words online when enabled
+  patientMinDwell: 800,        // Safe lower bound for patient switch speed controls
+  patientMaxDwell: 2500,       // Safe upper bound for patient switch speed controls
   kbdFont: "Noto Sans Bengali",
   kbdFontSize: 28,
   editorFont: "Noto Sans Bengali",
@@ -148,7 +150,14 @@ export function sanitizeSettings(raw) {
     boardMode: raw.boardMode === "simple" ? "simple" : "full",
     soundFeedback: Boolean(raw.soundFeedback),
     autoSpeakWord: Boolean(raw.autoSpeakWord),
-    geminiEnabled: raw.geminiEnabled === undefined ? true : Boolean(raw.geminiEnabled),
+    geminiEnabled: Boolean(raw.geminiEnabled),
+    patientMinDwell: clamp(raw.patientMinDwell, 500, 2000, DEFAULT_SETTINGS.patientMinDwell),
+    patientMaxDwell: clamp(
+      raw.patientMaxDwell,
+      Math.max(clamp(raw.patientMinDwell, 500, 2000, DEFAULT_SETTINGS.patientMinDwell) + 200, 700),
+      3000,
+      DEFAULT_SETTINGS.patientMaxDwell
+    ),
     kbdFont: validFont(raw.kbdFont),
     kbdFontSize: clamp(raw.kbdFontSize, 18, 44, DEFAULT_SETTINGS.kbdFontSize),
     editorFont: validFont(raw.editorFont),

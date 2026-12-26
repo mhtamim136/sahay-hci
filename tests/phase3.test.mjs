@@ -227,7 +227,6 @@ run("Phase 3 layout builders expose Format, PDF, Word, and Adaptive controls", (
   const cmds = row6.map((k) => k.cmd);
   assert.deepEqual(cmds, [
     "undo",
-    "quick_call",
     "format_menu",
     "export_pdf",
     "export_docx",

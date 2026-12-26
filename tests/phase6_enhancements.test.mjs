@@ -121,12 +121,13 @@ run("Write & Practice align on Smart Kar Row, Page 2 is closer (Col 4), and Sett
     voiceSummary: { hasBanglaVoice: false },
   });
   const cmds = sRows.flat().map((c) => c.cmd);
-  assert.ok(cmds.includes("cycle_app_theme"));
-  assert.ok(cmds.includes("toggle_write_layout"));
-  assert.ok(cmds.includes("toggle_board_mode"));
+  assert.ok(cmds.includes("dwell_faster"));
+  assert.ok(cmds.includes("dwell_slower"));
+  assert.ok(cmds.includes("kbd_size_up"));
   assert.ok(cmds.includes("toggle_sound_feedback"));
   assert.ok(cmds.includes("toggle_auto_speak"));
   assert.equal(cmds.includes("caregiver_mode"), false);
+  assert.equal(cmds.includes("cycle_app_theme"), false); // Locked away in Caregiver Settings
 
   const ed = new Editor();
   ed.insertChar("ক", "consonant");
@@ -196,10 +197,11 @@ run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC)
   assert.ok(p2AfterBa.flat().some((k) => k.display === "বাং"));
   assert.equal(p2AfterBa.flat().some((k) => (k.display || "").includes("\u25CC")), false);
 
-  // Bedside Simple mode trims Row 6 clutter and exposes Quick Call bell
+  // Bedside Simple mode trims Row 6 clutter; Quick Call sits fast at Row 0 Col 0 in both modes
   const simpleWrite = buildWriteRows({ page: 1, suggestions: [], boardMode: "simple" });
+  assert.equal(simpleWrite[0][0].cmd, "quick_call");
   const recCmds = simpleWrite[simpleWrite.length - 1].map((c) => c.cmd);
-  assert.deepEqual(recCmds, ["undo", "quick_call", "clear_prompt", "pause"]);
+  assert.deepEqual(recCmds, ["undo", "clear_prompt", "pause"]);
 });
 
 run("Smart Write KLM benchmark improves everyday typing speed and predicts আমি তোমাকে ভালোবাসি। cleanly", () => {
@@ -211,7 +213,8 @@ run("Smart Write KLM benchmark improves everyday typing speed and predicts আ�
     writeLayout: "frequency",
   });
   assert.equal(love.text, "আমি তোমাকে ভালোবাসি।");
-  assert.ok(love.estimatedMs <= 22000, `Expected <= 22s, got ${love.estimatedMs}ms`);
+  // Fixed Row 0 Col 0 emergency ডাকুন (3.0s reach, down from 10-13s) adds +1s per Row 0 suggestion pick
+  assert.ok(love.estimatedMs <= 24000, `Expected <= 24s, got ${love.estimatedMs}ms`);
 
   const oldNoPred = predictKlmSentence({
     sentence: "আমি এখন ভালো আছি।",
@@ -240,33 +243,38 @@ run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫
     "নবনিতা (bn-BD)"
   );
 
-  // <= 5 suggestions -> NO আরও শব্দ button (avoid dead button)
+  // <= 5 suggestions -> [quick_call, ...3 words], NO আরও শব্দ button
   const w5 = buildWriteRows({ page: 1, suggestions: ["আমি", "আমার", "আমাকে"], suggestionPage: 0 });
-  assert.equal(w5[0].length, 3);
+  assert.equal(w5[0].length, 4);
+  assert.equal(w5[0][0].cmd, "quick_call");
   assert.equal(w5[0].some((k) => k.cmd === "more_words"), false);
 
-  // > 5 suggestions -> shows 1-5 + আরও শব্দ, and page 1 shows 6-10 + আগের ৫
+  // > 5 suggestions -> [quick_call, 1-5, আরও শব্দ], and page 1 shows [quick_call, 6-10, আগের ৫]
   const top10 = ["আমি", "আমার", "আমাকে", "ডাক্তার", "মা", "দিন", "খাবো", "কেমন", "পানি", "লাগছে"];
   const p0 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 0 });
-  assert.equal(p0[0].length, 6);
-  assert.equal(p0[0][4].word, "মা");
-  assert.equal(p0[0][5].cmd, "more_words");
-  assert.equal(p0[0][5].display, "আরও শব্দ");
+  assert.equal(p0[0].length, 7);
+  assert.equal(p0[0][0].cmd, "quick_call");
+  assert.equal(p0[0][5].word, "মা");
+  assert.equal(p0[0][6].cmd, "more_words");
+  assert.equal(p0[0][6].display, "আরও শব্দ");
 
   const p1 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 1 });
-  assert.equal(p1[0].length, 6);
+  assert.equal(p1[0].length, 7);
+  assert.equal(p1[0][0].cmd, "quick_call");
   assert.deepEqual(
-    p1[0].slice(0, 5).map((k) => k.word),
+    p1[0].slice(1, 6).map((k) => k.word),
     ["দিন", "খাবো", "কেমন", "পানি", "লাগছে"]
   );
-  assert.equal(p1[0][5].cmd, "more_words");
-  assert.equal(p1[0][5].display, "আগের ৫");
+  assert.equal(p1[0][6].cmd, "more_words");
+  assert.equal(p1[0][6].display, "আগের ৫");
 });
 
 run("Audit fixes: Full board quick_call, post-danda prediction, clearAll style reset, TTS canceled guard, Bangla digits", () => {
-  // 1. Emergency ডাকুন available on Full board Page 1 and Page 2
-  assert.ok(buildWriteRecoveryRow(1, "full").some((k) => k.cmd === "quick_call"));
-  assert.ok(buildWriteRecoveryRow(2, "full").some((k) => k.cmd === "quick_call"));
+  // 1. Emergency ডাকুন sits at fast fixed Row 0 Col 0 on Full & Simple boards (Page 1 & Page 2)
+  assert.equal(buildWriteRows({ page: 1, boardMode: "full" })[0][0].cmd, "quick_call");
+  assert.equal(buildWriteRows({ page: 2, boardMode: "full" })[0][0].cmd, "quick_call");
+  assert.equal(buildWriteRows({ page: 1, boardMode: "simple" })[0][0].cmd, "quick_call");
+  assert.equal(buildWriteRows({ page: 2, boardMode: "simple" })[0][0].cmd, "quick_call");
 
   // 2. Post-punctuation sentence starters (আমি। -> starters, not empty [])
   const afterDanda = suggestLocal("আমি।", "", words, bigram, 5);

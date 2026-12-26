@@ -194,10 +194,15 @@ await run("Gemini serverless function uses gemini-3.5-flash-lite, thinkingLevel 
   }
 });
 
-await run("Storage and Settings support geminiEnabled toggle and Bangla digits in scan buttons", () => {
-  assert.equal(DEFAULT_SETTINGS.geminiEnabled, true);
-  assert.equal(sanitizeSettings({ geminiEnabled: false }).geminiEnabled, false);
-  assert.equal(sanitizeSettings({}).geminiEnabled, true);
+await run("Storage defaults Gemini AI to strict opt-in (false), keeps safe speed bounds & Bangla digits", () => {
+  assert.equal(DEFAULT_SETTINGS.geminiEnabled, false);
+  assert.equal(DEFAULT_SETTINGS.patientMinDwell, 800);
+  assert.equal(DEFAULT_SETTINGS.patientMaxDwell, 2500);
+  assert.equal(sanitizeSettings({ geminiEnabled: true }).geminiEnabled, true);
+  assert.equal(sanitizeSettings({}).geminiEnabled, false);
+
+  const clamped = sanitizeSettings({ patientMinDwell: 1200, patientMaxDwell: 900 });
+  assert.ok(clamped.patientMaxDwell >= clamped.patientMinDwell + 200);
 
   const rows = buildSettingsRows({
     settings: DEFAULT_SETTINGS,
@@ -206,8 +211,12 @@ await run("Storage and Settings support geminiEnabled toggle and Bangla digits i
     voiceSummary: { hasBanglaVoice: false },
   });
   const flat = rows.flat();
-  assert.ok(flat.some((k) => k.cmd === "toggle_gemini"));
-  for (const cmdName of ["kbd_size_down", "kbd_size_up", "editor_size_down", "editor_size_up", "dwell_faster", "dwell_slower"]) {
+  assert.ok(flat.some((k) => k.cmd === "dwell_faster"));
+  assert.ok(flat.some((k) => k.cmd === "dwell_slower"));
+  assert.ok(flat.some((k) => k.cmd === "kbd_size_up"));
+  assert.ok(flat.some((k) => k.cmd === "kbd_size_down"));
+  assert.equal(flat.some((k) => k.cmd === "cycle_app_theme"), false);
+  for (const cmdName of ["kbd_size_down", "kbd_size_up", "dwell_faster", "dwell_slower"]) {
     const btn = flat.find((k) => k.cmd === cmdName);
     assert.ok(btn, `Missing ${cmdName}`);
     assert.equal(/\d/.test(btn.display), false, `Found Latin digit in ${cmdName}: ${btn.display}`);
