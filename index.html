@@ -24,6 +24,9 @@
       </nav>
 
       <div class="header-actions">
+        <button id="btn-auth-header" class="btn-utility btn-auth-pill" type="button" tabindex="-1" title="Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (পরিচর্যাকারীর জন্য)">
+          👤 লগইন
+        </button>
         <button id="btn-fullscreen" class="btn-utility" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
           ⛶ পূর্ণ স্ক্রিন
         </button>
@@ -80,7 +83,10 @@
       <section class="keyboard-panel" aria-label="Bangla scanning keyboard">
         <div class="keyboard-header">
           <span id="kbd-page-label">বাংলা কিবোর্ড — পেজ ১ (সর্বাধিক ব্যবহৃত বর্ণ)</span>
-          <span id="scan-state-label">অবস্থা: সারি স্ক্যান হচ্ছে</span>
+          <span class="keyboard-header-right">
+            <span id="ai-status-badge" class="ai-status-badge is-hidden" title="অনলাইনে থাকলে স্থানীয় পরামর্শের পাশাপাশি Gemini AI সহায়তা করে">✨ Gemini</span>
+            <span id="scan-state-label">অবস্থা: সারি স্ক্যান হচ্ছে</span>
+          </span>
         </div>
         <div id="keyboard-rows" class="scan-rows"></div>
       </section>
@@ -187,6 +193,24 @@
           </div>
         </div>
 
+        <!-- Calm Caregiver Account & Sync Card (pointer-only, never interrupts patient scanning) -->
+        <div id="account-sync-card" class="account-sync-card">
+          <div class="account-sync-info">
+            <div class="account-sync-title-row">
+              <strong id="account-status-title">অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)</strong>
+              <span id="personal-model-badge" class="style-pill">শেখা শব্দ: ০ · জোড়া: ০</span>
+            </div>
+            <p id="account-status-desc" class="account-sync-desc">
+              লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।
+            </p>
+          </div>
+          <div class="account-sync-actions">
+            <button id="btn-google-login" class="btn-account-primary" type="button" tabindex="-1">Google দিয়ে লগইন</button>
+            <button id="btn-cloud-sync" class="btn-utility is-hidden" type="button" tabindex="-1">↻ এখন সিঙ্ক</button>
+            <button id="btn-google-logout" class="btn-utility is-hidden" type="button" tabindex="-1">লগআউট</button>
+          </div>
+        </div>
+
         <!-- Grouped Pointer Controls (2x2 wide grid for Caregiver / quick adjustment) -->
         <div class="settings-section-bar">
           <span class="settings-section-title">পরিচর্যাকারী কন্ট্রোল (মাউস / টাচ দিয়ে দ্রুত পরিবর্তন)</span>
@@ -245,7 +269,7 @@
                 <select id="set-kbd-font" class="cg-select"></select>
               </label>
               <label class="ctrl-item">
-                <span>কিবোর্ড আকার (<span id="val-kbd-size">28</span>px)</span>
+                <span>কিবোর্ড আকার (<span id="val-kbd-size">২৮</span>px)</span>
                 <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
               </label>
               <label class="ctrl-item">
@@ -253,7 +277,7 @@
                 <select id="set-editor-font" class="cg-select"></select>
               </label>
               <label class="ctrl-item">
-                <span>লেখার আকার (<span id="val-editor-size">28</span>px)</span>
+                <span>লেখার আকার (<span id="val-editor-size">২৮</span>px)</span>
                 <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
               </label>
             </div>
@@ -263,7 +287,7 @@
             <h3 class="settings-group-title">⏱ স্ক্যান গতি ও সুইচ</h3>
             <div class="settings-group-fields">
               <label class="ctrl-item">
-                <span>স্ক্যান গতি (<span id="val-dwell">1000</span> ms)</span>
+                <span>স্ক্যান গতি (<span id="val-dwell">১০০০</span> ms)</span>
                 <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
               </label>
               <label class="ctrl-item">
@@ -296,6 +320,13 @@
               <label class="ctrl-item">
                 <span>বাংলা ভয়েস (TTS)</span>
                 <select id="set-voice" class="cg-select"></select>
+              </label>
+              <label class="ctrl-item">
+                <span>অনলাইন AI পরামর্শ (Gemini)</span>
+                <select id="set-gemini-enabled" class="cg-select">
+                  <option value="true">চালু (অনলাইনে সহায়তা · অফলাইনে স্থানীয়)</option>
+                  <option value="false">বন্ধ (শুধু স্থানীয় পরামর্শ)</option>
+                </select>
               </label>
             </div>
           </div>

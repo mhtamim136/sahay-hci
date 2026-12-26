@@ -732,7 +732,7 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         { role: "tool", active: Boolean(adaptiveEnabled) }
       ),
     ],
-    // Group 4 (Row 5): Sound, Auto-Speak & Bangla Voice
+    // Group 4 (Row 5): Sound, Auto-Speak, Gemini AI & Bangla Voice
     [
       cmd(
         "toggle_sound_feedback",
@@ -743,6 +743,11 @@ export function buildSettingsRows({ settings, adaptiveEnabled, hasBaseline, voic
         "toggle_auto_speak",
         `শব্দ বলবে: ${settings.autoSpeakWord ? "চালু" : "বন্ধ"}`,
         { role: "tool", active: Boolean(settings.autoSpeakWord), icon: "🗣" }
+      ),
+      cmd(
+        "toggle_gemini",
+        `AI পরামর্শ: ${settings.geminiEnabled !== false ? "চালু" : "বন্ধ"}`,
+        { role: "tool", active: settings.geminiEnabled !== false, icon: "✨" }
       ),
       cmd("cycle_voice", voiceSummary?.hasBanglaVoice ? "ভয়েস বদলান" : "ভয়েস: নেই", { role: "tool", icon: "🔊" }),
       cmd("test_voice", "ভয়েস পরীক্ষা", { role: "tool", icon: "▶" }),

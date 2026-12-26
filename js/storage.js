@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS = {
   boardMode: "full",           // "full" | "simple" (bedside clutter-free mode)
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
   autoSpeakWord: false,        // Optional: automatically speak completed words in Write mode
+  geminiEnabled: true,         // Online-only helper; offline always falls back to local prediction
   kbdFont: "Noto Sans Bengali",
   kbdFontSize: 28,
   editorFont: "Noto Sans Bengali",
@@ -147,6 +148,7 @@ export function sanitizeSettings(raw) {
     boardMode: raw.boardMode === "simple" ? "simple" : "full",
     soundFeedback: Boolean(raw.soundFeedback),
     autoSpeakWord: Boolean(raw.autoSpeakWord),
+    geminiEnabled: raw.geminiEnabled === undefined ? true : Boolean(raw.geminiEnabled),
     kbdFont: validFont(raw.kbdFont),
     kbdFontSize: clamp(raw.kbdFontSize, 18, 44, DEFAULT_SETTINGS.kbdFontSize),
     editorFont: validFont(raw.editorFont),

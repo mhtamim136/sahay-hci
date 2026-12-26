@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  createEmptyModel,
+  sanitizeWord,
+  recordWordSequence,
+  mergeNgramModels,
+  sanitizeNgramModel,
+  getPersonalBigramCount,
+  BIGRAM_SEP,
+  MAX_PERSONAL_BIGRAMS,
+} from "../js/personal_model.js";
+import { suggestLocal, mergeSuggestions } from "../js/predictor.js";
+import { DEFAULT_SETTINGS, sanitizeSettings } from "../js/storage.js";
+import { buildSettingsRows } from "../js/layout.js";
+import geminiHandler, {
+  sanitizeLastWords,
+  parseGeminiSuggestions,
+} from "../api/gemini.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const words = JSON.parse(fs.readFileSync(path.join(root, "data", "words_bn.json"), "utf-8"));
+const bigram = JSON.parse(fs.readFileSync(path.join(root, "data", "bigram_bn.json"), "utf-8"));
+
+async function run(name, fn) {
+  try {
+    await fn();
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    throw err;
+  }
+}
+
+await run("Personal model records word + bigram sequence counts with strict privacy sanitization", () => {
+  assert.equal(sanitizeWord("পানি।"), "পানি");
+  assert.equal(sanitizeWord("আমি পানি"), ""); // rejects multi-word sentences
+  assert.equal(sanitizeWord("hello"), ""); // rejects non-Bangla junk
+  assert.equal(sanitizeWord("..."), "");
+
+  let m = createEmptyModel();
+  let r1 = recordWordSequence(m, "", "আমি");
+  assert.equal(r1.changed, true);
+  assert.equal(r1.model.words["আমি"], 1);
+  assert.deepEqual(r1.model.bigrams, {});
+
+  let r2 = recordWordSequence(r1.model, "আমি", "বালিশ");
+  assert.equal(r2.model.words["বালিশ"], 1);
+  assert.equal(r2.model.bigrams[`আমি${BIGRAM_SEP}বালিশ`], 1);
+  assert.equal(getPersonalBigramCount(r2.model, "আমি", "বালিশ"), 1);
+
+  // "max" merge never double-counts across devices
+  const mergedMax = mergeNgramModels(r2.model, r2.model, "max");
+  assert.equal(mergedMax.bigrams[`আমি${BIGRAM_SEP}বালিশ`], 1);
+
+  // "add" merge accumulates delta cleanly
+  const mergedAdd = mergeNgramModels(r2.model, r2.delta, "add");
+  assert.equal(mergedAdd.bigrams[`আমি${BIGRAM_SEP}বালিশ`], 2);
+
+  // Pruning caps huge bigram maps safely
+  const huge = { words: {}, bigrams: {} };
+  for (let i = 0; i < MAX_PERSONAL_BIGRAMS + 120; i++) {
+    huge.bigrams[`ক${BIGRAM_SEP}খ${String.fromCharCode(0x0985 + (i % 30))}${i}`] = i + 1;
+  }
+  const cleanHuge = sanitizeNgramModel(huge);
+  assert.ok(Object.keys(cleanHuge.bigrams).length <= MAX_PERSONAL_BIGRAMS);
+});
+
+await run("Calibrated predictor balances personal bigrams vs shared lexicon & cold start", () => {
+  const cold = suggestLocal("", "ব্যথা", words, bigram, 5, null);
+  assert.equal(cold[0], "করছে"); // shared bigram count 18
+
+  // Single accidental tap (userBg = 1) should NOT crush entrenched shared bigram (18)
+  const oneTap = { words: { জল: 1 }, bigrams: { [`ব্যথা${BIGRAM_SEP}জল`]: 1 } };
+  const afterOne = suggestLocal("", "ব্যথা", words, bigram, 5, oneTap);
+  assert.equal(afterOne[0], "করছে");
+  assert.ok(afterOne.includes("জল"), `Expected জল boosted into top 5, got: ${afterOne.join(", ")}`);
+
+  // Confirmed personal bigram (userBg >= 2) decisively wins #1
+  const twoTaps = { words: { জল: 2 }, bigrams: { [`ব্যথা${BIGRAM_SEP}জল`]: 2 } };
+  const afterTwo = suggestLocal("", "ব্যথা", words, bigram, 5, twoTaps);
+  assert.equal(afterTwo[0], "জল");
+
+  // Custom learned word outside words_bn.json is suggested on prefix match
+  const custom = { words: { রাফিন: 3 }, bigrams: {} };
+  const pref = suggestLocal("রাফ", "", words, bigram, 5, custom);
+  assert.equal(pref[0], "রাফিন");
+});
+
+await run("mergeSuggestions preserves Top 3 local muscle memory then weaves unique Gemini picks", () => {
+  const local = ["পানি", "এখন", "তোমাকে", "চাই", "বাথরুমে"];
+  const gemini = ["খাবার", "পানি", "চশমা", "বালিশ", "চাই"];
+  const merged = mergeSuggestions(local, gemini, { maxLocalLead: 3, maxTotal: 10 });
+  assert.deepEqual(merged.slice(0, 3), ["পানি", "এখন", "তোমাকে"]);
+  assert.deepEqual(merged.slice(3, 6), ["খাবার", "চশমা", "বালিশ"]);
+  assert.equal(new Set(merged).size, merged.length);
+  assert.ok(merged.includes("চাই") && merged.includes("বাথরুমে"));
+});
+
+await run("Gemini serverless helper sanitizes input, parses JSON safely, and fails quietly without key", async () => {
+  assert.deepEqual(
+    sanitizeLastWords(["আমি।", "একটু", "পানি?", "খাবো", "অতিরিক্ত"]),
+    ["একটু", "পানি", "খাবো", "অতিরিক্ত"]
+  );
+  assert.deepEqual(sanitizeLastWords(["আমি\nপানি", "test", ""]), []);
+
+  const parsed = parseGeminiSuggestions('```json\n["খাবো","দিন","পানি","123","খাবো","আসুন"]\n```', ["পানি"]);
+  assert.deepEqual(parsed, ["খাবো", "দিন", "আসুন"]);
+
+  // Mock req/res for GET rejection (405)
+  const makeRes = () => {
+    const res = { statusCode: 0, headers: {}, body: "" };
+    res.setHeader = (k, v) => (res.headers[k] = v);
+    res.end = (b) => (res.body = b);
+    return res;
+  };
+  const r405 = makeRes();
+  await geminiHandler({ method: "GET", headers: {} }, r405);
+  assert.equal(r405.statusCode, 405);
+
+  // Mock req/res without GEMINI_API_KEY -> calm 200 not_configured
+  const prevKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const rNoKey = makeRes();
+    await geminiHandler(
+      { method: "POST", headers: {}, body: { lastWords: ["আমি", "পানি"] } },
+      rNoKey
+    );
+    assert.equal(rNoKey.statusCode, 200);
+    const data = JSON.parse(rNoKey.body);
+    assert.equal(data.ok, false);
+    assert.equal(data.reason, "not_configured");
+    assert.deepEqual(data.suggestions, []);
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+  }
+});
+
+await run("Storage and Settings support geminiEnabled toggle without removing existing controls", () => {
+  assert.equal(DEFAULT_SETTINGS.geminiEnabled, true);
+  assert.equal(sanitizeSettings({ geminiEnabled: false }).geminiEnabled, false);
+  assert.equal(sanitizeSettings({}).geminiEnabled, true);
+
+  const rows = buildSettingsRows({
+    settings: DEFAULT_SETTINGS,
+    adaptiveEnabled: false,
+    hasBaseline: false,
+    voiceSummary: { hasBanglaVoice: false },
+  });
+  assert.ok(rows.flat().some((k) => k.cmd === "toggle_gemini"));
+});
+
+console.log("\nAll Phase 7 (Personal Bigram, Sync, Gemini) tests passed!");

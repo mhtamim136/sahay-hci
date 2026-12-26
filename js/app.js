@@ -44,7 +44,28 @@ import {
 import { Editor } from "./editor.js";
 import { Logger } from "./logger.js";
 import { Scanner } from "./scanner.js";
-import { loadLexicon, suggestLocal } from "./predictor.js";
+import { loadLexicon, suggestLocal, mergeSuggestions } from "./predictor.js";
+import {
+  loadPersonalModel,
+  savePersonalModel,
+  loadPendingDelta,
+  savePendingDelta,
+  recordWordSequence,
+  mergeNgramModels,
+  hasAnyTrainingData,
+  getPersonalBigramCount,
+  sanitizeWord,
+} from "./personal_model.js";
+import {
+  subscribeAuthIfHinted,
+  signInWithGoogle,
+  signOutAccount,
+  pullUserCloudData,
+  pushUserSettings,
+  pushUserPhrases,
+  flushNgramDeltas,
+  formatFirebaseErrorBn,
+} from "./firebase_sync.js";
 import { BanglaTTS, formatShortVoiceLabel } from "./tts.js";
 import { AdaptiveController } from "./adaptive.js";
 import { buildDocxBlob } from "./export_docx.js";
@@ -79,6 +100,20 @@ let lastPracticeSig = "";
 let phraseCategories = [];
 let activePhraseCatId = "needs";
 let switchTestCount = 0;
+
+// Per-user sequence learning (Guest + Signed-in), Cloud Sync & Gemini AI state
+let personalModel = loadPersonalModel();
+let pendingNgramDelta = loadPendingDelta();
+let currentUser = null;
+let cloudSyncTimer = null;
+let settingsSyncTimer = null;
+let phrasesSyncTimer = null;
+let geminiAbortController = null;
+let geminiActiveForContext = false;
+const geminiCache = new Map(); // key -> { ts, suggestions }
+const GEMINI_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEMINI_CLIENT_TIMEOUT_MS = 2600;
+let lastWriteWordPrev = "";
 
 // Practice / Evaluation state
 let practiceMode = "frequency_prediction"; // "plain_alpha" | "frequency_only" | "frequency_prediction"
@@ -178,7 +213,17 @@ const dom = {
   setHlSize: document.getElementById("set-hl-size"),
   setSessionLabel: document.getElementById("set-session-label"),
   setVoice: document.getElementById("set-voice"),
+  setGeminiEnabled: document.getElementById("set-gemini-enabled"),
   settingsScanRows: document.getElementById("settings-scan-rows"),
+  // Account & AI DOM
+  btnAuthHeader: document.getElementById("btn-auth-header"),
+  accountStatusTitle: document.getElementById("account-status-title"),
+  accountStatusDesc: document.getElementById("account-status-desc"),
+  personalModelBadge: document.getElementById("personal-model-badge"),
+  btnGoogleLogin: document.getElementById("btn-google-login"),
+  btnCloudSync: document.getElementById("btn-cloud-sync"),
+  btnGoogleLogout: document.getElementById("btn-google-logout"),
+  aiStatusBadge: document.getElementById("ai-status-badge"),
   // Help DOM
   helpScanRows: document.getElementById("help-scan-rows"),
   // Practice DOM
@@ -379,6 +424,7 @@ function updateSettings(patch, { rebuildScanGrid = true } = {}) {
   tts.setPreferredVoiceURI(settings.voiceURI);
   writeScanner?.setDwell(settings.dwellMs);
   tabScanner?.setDwell(settings.dwellMs);
+  scheduleCloudSettingsPush();
   if (layoutChanged) {
     writePage = 1;
     rebuildWriteKeyboard({ restart: false });
@@ -451,14 +497,16 @@ function syncSettingsControls() {
   if (dom.setBoardMode) dom.setBoardMode.value = settings.boardMode || "full";
   if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
   if (dom.setAutoSpeak) dom.setAutoSpeak.value = settings.autoSpeakWord ? "true" : "false";
+  if (dom.setGeminiEnabled) dom.setGeminiEnabled.value = settings.geminiEnabled !== false ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
-  if (dom.valKbdSize) dom.valKbdSize.textContent = String(settings.kbdFontSize);
+  if (dom.valKbdSize) dom.valKbdSize.textContent = toBnDigits(settings.kbdFontSize);
   if (dom.setEditorFont) dom.setEditorFont.value = settings.editorFont;
   if (dom.setEditorSize) dom.setEditorSize.value = String(settings.editorFontSize);
-  if (dom.valEditorSize) dom.valEditorSize.textContent = String(settings.editorFontSize);
+  if (dom.valEditorSize) dom.valEditorSize.textContent = toBnDigits(settings.editorFontSize);
   if (dom.setDwell) dom.setDwell.value = String(settings.dwellMs);
-  if (dom.valDwell) dom.valDwell.textContent = String(settings.dwellMs);
+  if (dom.valDwell) dom.valDwell.textContent = toBnDigits(settings.dwellMs);
+  updatePersonalModelBadge();
   if (dom.setHlTheme) dom.setHlTheme.value = settings.highlightTheme;
   if (dom.setHlSize) dom.setHlSize.value = settings.highlightSize;
   if (dom.setSessionLabel) dom.setSessionLabel.value = settings.sessionLabel;
@@ -819,6 +867,7 @@ function renderCaregiverPhraseEditor() {
       phraseCategories = savePhrases(
         updatePhraseInCategory(phraseCategories, activeCat.id, p.id, next)
       );
+      scheduleCloudPhrasesPush();
       const built = renderPhraseBoardDOM();
       tabGrid = built.grid;
       tabScanner?.setRows(built.rows);
@@ -838,6 +887,7 @@ function renderCaregiverPhraseEditor() {
       phraseCategories = savePhrases(
         deletePhraseFromCategory(phraseCategories, activeCat.id, p.id)
       );
+      scheduleCloudPhrasesPush();
       const built = renderPhraseBoardDOM();
       tabGrid = built.grid;
       tabScanner?.setRows(built.rows);
@@ -887,7 +937,7 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
         activeRow = r;
       }
       if (stateTextEl) {
-        stateTextEl.textContent = `অবস্থা: সারি ${r} স্ক্যান হচ্ছে (সুইচ চাপলে এই সারি বাছাই হবে)`;
+        stateTextEl.textContent = `অবস্থা: সারি ${toBnDigits(r + 1)} স্ক্যান হচ্ছে (সুইচ চাপলে এই সারি বাছাই হবে)`;
       }
     },
     showCell(r, c) {
@@ -903,7 +953,7 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
         activeCell = [r, c];
       }
       if (stateTextEl) {
-        stateTextEl.textContent = `অবস্থা: সারি ${r}-এর কলাম ${c + 1} (সুইচ চাপলে বাছাই হবে)`;
+        stateTextEl.textContent = `অবস্থা: সারি ${toBnDigits(r + 1)}-এর কলাম ${toBnDigits(c + 1)} (সুইচ চাপলে বাছাই হবে)`;
       }
     },
     flash(r, c) {
@@ -993,14 +1043,286 @@ function renderSuggestionRowDOM(suggestions) {
   writeGrid.cellEls[0] = rowCells;
 }
 
+function updatePersonalModelBadge() {
+  if (!dom.personalModelBadge) return;
+  const wc = Object.keys(personalModel.words || {}).length;
+  const bc = Object.keys(personalModel.bigrams || {}).length;
+  dom.personalModelBadge.textContent = `শেখা শব্দ: ${toBnDigits(wc)} · জোড়া: ${toBnDigits(bc)}`;
+}
+
+function updateAccountUI(statusMsg = "") {
+  if (dom.btnAuthHeader) {
+    if (currentUser) {
+      const shortName = (currentUser.displayName || currentUser.email || "লগইন").split(/\s+/)[0].slice(0, 12);
+      dom.btnAuthHeader.textContent = `✓ ${shortName}`;
+      dom.btnAuthHeader.classList.add("is-signed-in");
+      dom.btnAuthHeader.title = `লগইন করা: ${currentUser.email || currentUser.displayName || ""}`;
+    } else {
+      dom.btnAuthHeader.textContent = "👤 লগইন";
+      dom.btnAuthHeader.classList.remove("is-signed-in");
+      dom.btnAuthHeader.title = "Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (পরিচর্যাকারীর জন্য)";
+    }
+  }
+  if (dom.accountStatusTitle) {
+    dom.accountStatusTitle.textContent = currentUser
+      ? `সিঙ্ক চালু: ${currentUser.displayName || currentUser.email || "Google অ্যাকাউন্ট"}`
+      : "অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)";
+  }
+  if (dom.accountStatusDesc && statusMsg) {
+    dom.accountStatusDesc.textContent = statusMsg;
+  } else if (dom.accountStatusDesc && currentUser) {
+    dom.accountStatusDesc.textContent =
+      "সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) ক্লাউডে সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+  } else if (dom.accountStatusDesc) {
+    dom.accountStatusDesc.textContent =
+      "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+  }
+  dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(currentUser));
+  dom.btnCloudSync?.classList.toggle("is-hidden", !currentUser);
+  dom.btnGoogleLogout?.classList.toggle("is-hidden", !currentUser);
+  updatePersonalModelBadge();
+}
+
+function scheduleCloudSettingsPush() {
+  if (!currentUser) return;
+  clearTimeout(settingsSyncTimer);
+  settingsSyncTimer = setTimeout(() => {
+    if (!currentUser) return;
+    pushUserSettings(currentUser.uid, settings).catch((err) => {
+      console.warn("Settings sync skipped:", err);
+    });
+  }, 1500);
+}
+
+function scheduleCloudPhrasesPush() {
+  if (!currentUser) return;
+  clearTimeout(phrasesSyncTimer);
+  phrasesSyncTimer = setTimeout(() => {
+    if (!currentUser) return;
+    pushUserPhrases(currentUser.uid, phraseCategories).catch((err) => {
+      console.warn("Phrases sync skipped:", err);
+    });
+  }, 1200);
+}
+
+function scheduleNgramFlush() {
+  if (!currentUser || !hasAnyTrainingData(pendingNgramDelta)) return;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(() => {
+    flushPendingNgramsNow();
+  }, 4000);
+}
+
+async function flushPendingNgramsNow() {
+  if (!currentUser || !hasAnyTrainingData(pendingNgramDelta)) return;
+  const uid = currentUser.uid;
+  const snapshotDelta = pendingNgramDelta;
+  pendingNgramDelta = { words: {}, bigrams: {}, updatedAt: 0 };
+  savePendingDelta(pendingNgramDelta);
+  try {
+    const merged = await flushNgramDeltas(uid, snapshotDelta, personalModel);
+    personalModel = savePersonalModel(mergeNgramModels(personalModel, merged, "max"));
+    updatePersonalModelBadge();
+  } catch (err) {
+    // Restore unsynced delta so zero learning data is ever lost offline
+    pendingNgramDelta = savePendingDelta(mergeNgramModels(pendingNgramDelta, snapshotDelta, "add"));
+    console.warn("N-gram sync deferred:", err);
+  }
+}
+
+function learnFinalizedWord(prevWord, nextWord) {
+  const res = recordWordSequence(personalModel, prevWord, nextWord);
+  if (!res.changed) return;
+  personalModel = savePersonalModel(res.model);
+  pendingNgramDelta = savePendingDelta(mergeNgramModels(pendingNgramDelta, res.delta, "add"));
+  lastWriteWordPrev = sanitizeWord(nextWord);
+  updatePersonalModelBadge();
+  scheduleNgramFlush();
+}
+
+function getLastSentenceWords(maxCount = 3) {
+  const text = editor.getPlainText();
+  const lastBreak = Math.max(text.lastIndexOf("।"), text.lastIndexOf("?"));
+  const activeSentence = (lastBreak === -1 ? text : text.slice(lastBreak + 1)).trim();
+  if (!activeSentence) return [];
+  return activeSentence
+    .split(/\s+/)
+    .map((w) => sanitizeWord(w))
+    .filter(Boolean)
+    .slice(-maxCount);
+}
+
+function setAiBadgeVisible(show) {
+  geminiActiveForContext = Boolean(show);
+  dom.aiStatusBadge?.classList.toggle("is-hidden", !geminiActiveForContext);
+}
+
+function cancelPendingGemini() {
+  if (geminiAbortController) {
+    try {
+      geminiAbortController.abort();
+    } catch {}
+    geminiAbortController = null;
+  }
+}
+
+async function maybeFetchGeminiSuggestions(localList) {
+  cancelPendingGemini();
+  setAiBadgeVisible(false);
+
+  if (currentTab !== "write" || activeOverlay) return;
+  if (settings.geminiEnabled === false) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  // Only fetch next-word predictions when current word prefix is empty
+  if (editor.getPrefix().trim()) return;
+
+  const lastWords = getLastSentenceWords(3);
+  if (lastWords.length === 0) return;
+  const lastWord = lastWords[lastWords.length - 1];
+  const hasStrongSharedBg = Object.keys(lexicon.bigram || {}).some((pair) =>
+    pair.startsWith(`${lastWord} `)
+  );
+  const hasPersonalBg = getPersonalBigramCount(personalModel, lastWord, localList[0] || "") > 0;
+  // Skip API call if a single word already has 5 solid local matches; always enrich 2+ word contexts
+  if (lastWords.length < 2 && localList.length >= 5 && (hasStrongSharedBg || hasPersonalBg)) {
+    return;
+  }
+
+  const cacheKey = lastWords.join(" ");
+  const applyGemini = (geminiWords) => {
+    if (!Array.isArray(geminiWords) || geminiWords.length === 0) return;
+    if (getLastSentenceWords(3).join(" ") !== cacheKey || editor.getPrefix().trim()) return;
+    const merged = mergeSuggestions(localList, geminiWords, { maxLocalLead: 3, maxTotal: 10 });
+    currentSuggestions = merged;
+    setAiBadgeVisible(true);
+
+    const nextRows = buildWriteRows({
+      page: writePage,
+      suggestions: currentSuggestions,
+      suggestionPage: writeSugPage,
+      writeLayout: settings.writeLayout,
+      signPreview: editor.getSignPreviewState(),
+      boardMode: settings.boardMode,
+    });
+    writeScanner.setRows(nextRows);
+
+    // Mid-scan safety: never yank Row 0 buttons while Row 0 is actively highlighted
+    const scanningRow0 =
+      !writeScanner.paused && !writeScanner.asleep && writeScanner.r === 0;
+    if (scanningRow0) {
+      pendingRow0Render = true;
+    } else {
+      renderSuggestionRowDOM(currentSuggestions);
+      pendingRow0Render = false;
+    }
+  };
+
+  const cached = geminiCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < GEMINI_CACHE_TTL_MS) {
+    applyGemini(cached.suggestions);
+    return;
+  }
+
+  const controller = new AbortController();
+  geminiAbortController = controller;
+  const timeoutId = setTimeout(() => controller.abort(), GEMINI_CLIENT_TIMEOUT_MS);
+
+  try {
+    const res = await fetch("/api/gemini", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lastWords }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data.suggestions) || data.suggestions.length === 0) return;
+    geminiCache.set(cacheKey, { ts: Date.now(), suggestions: data.suggestions });
+    if (geminiCache.size > 100) {
+      const oldestKey = geminiCache.keys().next().value;
+      geminiCache.delete(oldestKey);
+    }
+    applyGemini(data.suggestions);
+  } catch {
+    // Silent fallback: offline/timeout/local dev server without /api/gemini never disturbs scanning
+  } finally {
+    clearTimeout(timeoutId);
+    if (geminiAbortController === controller) {
+      geminiAbortController = null;
+    }
+  }
+}
+
+async function syncAfterLogin(user) {
+  currentUser = user;
+  if (!user) {
+    updateAccountUI();
+    return;
+  }
+  updateAccountUI("ক্লাউড থেকে আপনার সেটিংস, ফ্রেজ ও শব্দের জোড়া আনা হচ্ছে…");
+  try {
+    const remote = await pullUserCloudData(user.uid);
+
+    // 1. Merge n-grams safely (max avoids double-counting across devices)
+    if (remote.ngrams) {
+      const localHas = hasAnyTrainingData(personalModel);
+      const merged = mergeNgramModels(remote.ngrams, personalModel, "max");
+      personalModel = savePersonalModel(merged);
+      pendingNgramDelta = savePendingDelta({ words: {}, bigrams: {}, updatedAt: 0 });
+      if (localHas) {
+        await flushNgramDeltas(user.uid, { words: {}, bigrams: {}, updatedAt: 0 }, merged).catch(() => {});
+      }
+    } else if (hasAnyTrainingData(personalModel)) {
+      await flushNgramDeltas(user.uid, { words: {}, bigrams: {}, updatedAt: 0 }, personalModel).catch(() => {});
+      pendingNgramDelta = savePendingDelta({ words: {}, bigrams: {}, updatedAt: 0 });
+    }
+
+    // 2. Settings: prefer cloud if present, otherwise seed cloud from local
+    if (remote.settings) {
+      settings = saveSettings(remote.settings);
+      applyVisualSettings(settings);
+      logger.setSessionLabel(settings.sessionLabel);
+      tts.setPreferredVoiceURI(settings.voiceURI);
+      writeScanner?.setDwell(settings.dwellMs);
+      tabScanner?.setDwell(settings.dwellMs);
+    } else {
+      await pushUserSettings(user.uid, settings).catch(() => {});
+    }
+
+    // 3. Phrases: prefer cloud if present, otherwise seed cloud from local
+    if (remote.phrases && remote.phrases.length > 0) {
+      phraseCategories = savePhrases(remote.phrases);
+      if (currentTab === "phrases") {
+        const built = renderPhraseBoardDOM();
+        tabGrid = built.grid;
+        tabScanner?.setRows(built.rows);
+      }
+    } else if (phraseCategories.length > 0) {
+      await pushUserPhrases(user.uid, phraseCategories).catch(() => {});
+    }
+
+    refreshSuggestions({ immediateRow0: true, immediateGrid: currentTab === "write" });
+    updateAccountUI();
+    showFeedback("✓ Google অ্যাকাউন্টের সাথে সিঙ্ক সম্পন্ন হয়েছে।");
+  } catch (err) {
+    console.warn("Cloud pull failed:", err);
+    const msg = formatFirebaseErrorBn(err);
+    updateAccountUI(msg);
+    showFeedback(msg, true, { durationMs: 5500 });
+  }
+}
+
 function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {}) {
+  cancelPendingGemini();
+  setAiBadgeVisible(false);
   writeSugPage = 0;
   currentSuggestions = suggestLocal(
     editor.getPrefix(),
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    10
+    10,
+    personalModel
   );
   const signPreview = editor.getSignPreviewState();
   const nextSig = getWriteStructSignature(signPreview);
@@ -1418,10 +1740,16 @@ function handleSelectItem(item, meta) {
       }
     } else {
       playSwitchSound(true);
-      if ((item.output === "।" || item.output === "?") && !prevWasSugSpace) {
-        const beforePunct = targetEd.getPlainText().slice(0, -item.output.length).trim();
-        const lastWord = beforePunct ? beforePunct.split(/\s+/).pop() : "";
-        maybeSpeakCompletedWord(lastWord);
+      if (item.output === "।" || item.output === "?") {
+        if (!prevWasSugSpace) {
+          const beforePunct = targetEd.getPlainText().slice(0, -item.output.length).trim();
+          const lastWord = beforePunct ? beforePunct.split(/\s+/).pop() : "";
+          if (lastWord) {
+            learnFinalizedWord(lastWriteWordPrev, lastWord);
+          }
+          maybeSpeakCompletedWord(lastWord);
+        }
+        lastWriteWordPrev = "";
       }
       renderEditor();
       refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
@@ -1431,6 +1759,7 @@ function handleSelectItem(item, meta) {
   }
 
   if (item.kind === "suggestion") {
+    const prevBeforeSug = inPractice ? "" : targetEd.getPrevWord();
     targetEd.acceptSuggestion(item.word, meta.selectionId);
     if (inPractice) {
       practiceTrial.selectedItems++;
@@ -1440,9 +1769,11 @@ function handleSelectItem(item, meta) {
         completePracticeTrial();
       }
     } else {
+      learnFinalizedWord(prevBeforeSug, item.word);
       maybeSpeakCompletedWord(item.word);
       renderEditor();
       refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
+      maybeFetchGeminiSuggestions(currentSuggestions);
       recordTypingSelectionForAdaptive("suggestion", meta);
     }
     return "continue";
@@ -1450,19 +1781,27 @@ function handleSelectItem(item, meta) {
 
   // Command handling
   switch (item.cmd) {
-    case "space":
+    case "space": {
+      const textBeforeSpace = !inPractice ? targetEd.getPlainText() : "";
+      const prevWasSug = !inPractice && targetEd._lastWasSugSpace;
       targetEd.insertSpace(meta.selectionId);
       if (inPractice) {
         practiceTrial.selectedItems++;
         renderPracticeDisplay();
         refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       } else {
-        maybeSpeakCompletedWord(targetEd.getPrevWord());
+        const finishedWord = targetEd.getPrevWord();
+        if (!prevWasSug && textBeforeSpace.trim() && finishedWord && !/[।?]$/.test(finishedWord)) {
+          learnFinalizedWord(lastWriteWordPrev, finishedWord);
+        }
+        maybeSpeakCompletedWord(finishedWord);
         renderEditor();
         refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
+        maybeFetchGeminiSuggestions(currentSuggestions);
         recordTypingSelectionForAdaptive("space", meta);
       }
       return "continue";
+    }
 
     case "backspace":
       targetEd.backspace();
@@ -1470,6 +1809,7 @@ function handleSelectItem(item, meta) {
         renderPracticeDisplay();
         refreshPracticeSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       } else {
+        lastWriteWordPrev = sanitizeWord(targetEd.getPrevWord());
         renderEditor();
         refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       }
@@ -1829,6 +2169,7 @@ function handleSelectItem(item, meta) {
     case "toggle_board_mode":
     case "toggle_sound_feedback":
     case "toggle_auto_speak":
+    case "toggle_gemini":
     case "cycle_kbd_font":
     case "kbd_size_down":
     case "kbd_size_up":
@@ -1856,6 +2197,13 @@ function handleSelectItem(item, meta) {
         updateSettings({ soundFeedback: !settings.soundFeedback }, opts);
       } else if (item.cmd === "toggle_auto_speak") {
         updateSettings({ autoSpeakWord: !settings.autoSpeakWord }, opts);
+      } else if (item.cmd === "toggle_gemini") {
+        const nextGemini = settings.geminiEnabled === false ? true : false;
+        updateSettings({ geminiEnabled: nextGemini }, opts);
+        if (!nextGemini) {
+          cancelPendingGemini();
+          setAiBadgeVisible(false);
+        }
       } else if (item.cmd === "cycle_kbd_font") {
         updateSettings({ kbdFont: cycleOption(settings.kbdFont, fontIds) }, opts);
       } else if (item.cmd === "kbd_size_down") {
@@ -1926,9 +2274,9 @@ function handleSelectItem(item, meta) {
     case "test_switch": {
       switchTestCount++;
       if (dom.switchTestBadge) {
-        dom.switchTestBadge.textContent = `সুইচ পরীক্ষা: ${switchTestCount} বার ✓`;
+        dom.switchTestBadge.textContent = `সুইচ পরীক্ষা: ${toBnDigits(switchTestCount)} বার ✓`;
       }
-      showFeedback(`✅ সুইচ কাজ করছে! (${switchTestCount} বার পরীক্ষিত)`);
+      showFeedback(`✅ সুইচ কাজ করছে! (${toBnDigits(switchTestCount)} বার পরীক্ষিত)`);
       return "continue";
     }
 
@@ -1938,8 +2286,9 @@ function handleSelectItem(item, meta) {
       settings = saveSettings({ ...settings, dwellMs: 1000 });
       logger.log("dwell_changed", { dwellMs: 1000, note: `manual_reset_from=${prevDwell}` });
       applyVisualSettings(settings);
+      scheduleCloudSettingsPush();
       updateLogCount();
-      showFeedback("স্ক্যান গতি ১.০ সেকেন্ডে (1000 ms) রিসেট হয়েছে।");
+      showFeedback("স্ক্যান গতি ১.০ সেকেন্ডে (১০০০ ms) রিসেট হয়েছে।");
       return "continue";
     }
 
@@ -1966,6 +2315,7 @@ function handleSelectItem(item, meta) {
 
     case "confirm_clear":
       editor.clearAll();
+      lastWriteWordPrev = "";
       renderEditor();
       refreshSuggestions({ immediateRow0: true, immediateGrid: Boolean(meta.fromCaregiverClick) });
       closeOverlay({ resumeWrite: true });
@@ -2330,8 +2680,11 @@ window.addEventListener("blur", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && !caregiverMode) {
-    getActiveScanner()?.pause("tab_hidden");
+  if (document.hidden) {
+    flushPendingNgramsNow();
+    if (!caregiverMode) {
+      getActiveScanner()?.pause("tab_hidden");
+    }
   }
 });
 
@@ -2364,6 +2717,7 @@ dom.btnAddPhrase?.addEventListener("click", () => {
   const txt = dom.inputNewPhrase.value.trim();
   if (!txt) return;
   phraseCategories = savePhrases(addPhraseToCategory(phraseCategories, activePhraseCatId, txt));
+  scheduleCloudPhrasesPush();
   dom.inputNewPhrase.value = "";
   const built = renderPhraseBoardDOM();
   tabGrid = built.grid;
@@ -2378,6 +2732,7 @@ dom.btnResetPhrases?.addEventListener("click", async () => {
   }
   try {
     phraseCategories = await resetDefaultPhrases();
+    scheduleCloudPhrasesPush();
     const built = renderPhraseBoardDOM();
     tabGrid = built.grid;
     tabScanner?.setRows(built.rows);
@@ -2419,6 +2774,7 @@ bindSettingControl(dom.setWriteLayout, (el) => ({ writeLayout: el.value }));
 bindSettingControl(dom.setBoardMode, (el) => ({ boardMode: el.value }));
 bindSettingControl(dom.setSoundFeedback, (el) => ({ soundFeedback: el.value === "true" }));
 bindSettingControl(dom.setAutoSpeak, (el) => ({ autoSpeakWord: el.value === "true" }));
+bindSettingControl(dom.setGeminiEnabled, (el) => ({ geminiEnabled: el.value === "true" }));
 bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
 bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
 bindSettingControl(dom.setEditorFont, (el) => ({ editorFont: el.value }));
@@ -2574,13 +2930,59 @@ dom.btnExportCsv.addEventListener("click", () => {
     new Blob([csv], { type: "text/csv;charset=utf-8;" }),
     `sahay-log-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.csv`
   );
-  showFeedback(`CSV লগ ডাউনলোড হয়েছে (${logger.getEvents().length} টি ইভেন্ট)।`);
+  showFeedback(`CSV লগ ডাউনলোড হয়েছে (${toBnDigits(logger.getEvents().length)} টি ইভেন্ট)।`);
   dom.btnExportCsv.blur();
 });
 
-// Boot Phase 4 (load offline lexicon and phrases before starting scanner)
+// Caregiver Account & Sync buttons (pointer-only, never disturb scanning)
+dom.btnAuthHeader?.addEventListener("click", () => {
+  closeOverlay({ resumeWrite: false });
+  switchTab("settings");
+  const card = document.getElementById("account-sync-card");
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  dom.btnAuthHeader.blur();
+});
+
+dom.btnGoogleLogin?.addEventListener("click", async () => {
+  dom.btnGoogleLogin.disabled = true;
+  try {
+    const user = await signInWithGoogle();
+    await syncAfterLogin(user);
+  } catch (err) {
+    const msg = formatFirebaseErrorBn(err);
+    updateAccountUI(msg);
+    showFeedback(msg, true, { durationMs: 5500 });
+  } finally {
+    dom.btnGoogleLogin.disabled = false;
+    dom.btnGoogleLogin.blur();
+  }
+});
+
+dom.btnCloudSync?.addEventListener("click", async () => {
+  if (!currentUser) return;
+  dom.btnCloudSync.disabled = true;
+  try {
+    await flushPendingNgramsNow();
+    await syncAfterLogin(currentUser);
+  } finally {
+    dom.btnCloudSync.disabled = false;
+    dom.btnCloudSync.blur();
+  }
+});
+
+dom.btnGoogleLogout?.addEventListener("click", async () => {
+  await flushPendingNgramsNow();
+  await signOutAccount();
+  currentUser = null;
+  updateAccountUI();
+  showFeedback("লগআউট সম্পন্ন — এখন অতিথি মোডে (স্থানীয়ভাবে) চলছে।");
+  dom.btnGoogleLogout.blur();
+});
+
+// Boot Phase 4 (load lexicon and phrases before starting scanner; Firebase stays lazy)
 async function initApp() {
   applyVisualSettings(settings);
+  updateAccountUI();
   updateTtsStatus(tts.state);
   populateVoiceSelect();
   renderEditor();
@@ -2589,7 +2991,7 @@ async function initApp() {
   try {
     const [loadedLexicon, loadedPhrases] = await Promise.all([
       loadLexicon().catch((err) => {
-        console.warn("Offline lexicon fallback:", err);
+        console.warn("Lexicon load fallback:", err);
         loadFailed.push("শব্দ পরামর্শ");
         return { words: [], bigram: {} };
       }),
@@ -2610,7 +3012,8 @@ async function initApp() {
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    10
+    10,
+    personalModel
   );
   const startScan = !isMobileNoticeVisible();
   rebuildWriteKeyboard({ restart: startScan });
@@ -2623,6 +3026,16 @@ async function initApp() {
     });
   }
   updateLogCount();
+
+  // Restore previous Google session non-blockingly (skipped completely for guests)
+  subscribeAuthIfHinted((user) => {
+    if (user && (!currentUser || currentUser.uid !== user.uid)) {
+      syncAfterLogin(user);
+    } else if (!user && currentUser) {
+      currentUser = null;
+      updateAccountUI();
+    }
+  });
 }
 
 // Calm portrait-phone guidance (never blocks patients who only have a phone)
