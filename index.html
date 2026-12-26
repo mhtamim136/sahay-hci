@@ -11,32 +11,68 @@
   <title>সহায় (Sahay) — বাংলা এক-সুইচ কিবোর্ড</title>
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/v2.css" />
 </head>
-<body data-mode="switch">
-  <div class="app-shell">
-    <!-- Top Bar -->
-    <header class="top-bar">
-      <div class="brand-group">
-        <span class="brand-logo">সহায় · Sahay</span>
+<body data-mode="switch" data-theme="day">
+  <div class="v2-shell">
+    <!-- Left Vertical Sidebar (Desktop) / Bottom Nav Bar (Portrait Mobile) / Slim Rail (Landscape Mobile) -->
+    <aside class="v2-sidebar" aria-label="Primary navigation">
+      <div class="v2-brand" title="সহায় (Sahay)">
+        <span class="v2-brand-mark">সহায়</span>
       </div>
 
-      <nav class="nav-tabs" aria-label="Primary pages">
-        <button class="nav-tab is-active" data-tab="write" type="button">লিখুন (Write)</button>
-        <button class="nav-tab" data-tab="phrases" type="button">ফ্রেজ (Phrases)</button>
-        <button class="nav-tab" data-tab="practice" type="button">অনুশীলন (Practice)</button>
-        <button class="nav-tab" data-tab="settings" type="button">সেটিংস (Settings)</button>
-        <button class="nav-tab" data-tab="help" type="button">সাহায্য (Help)</button>
+      <nav class="v2-nav" aria-label="Primary pages">
+        <button class="nav-tab v2-nav-item is-active" data-tab="write" type="button">
+          <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          <span>লিখুন</span>
+        </button>
+        <button class="nav-tab v2-nav-item" data-tab="phrases" type="button">
+          <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <span>ফ্রেজ</span>
+        </button>
+        <button class="nav-tab v2-nav-item" data-tab="practice" type="button">
+          <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>অনুশীলন</span>
+        </button>
+        <button class="nav-tab v2-nav-item" data-tab="settings" type="button">
+          <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          <span>সেটিংস</span>
+        </button>
+        <button class="nav-tab v2-nav-item" data-tab="help" type="button">
+          <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01"/></svg>
+          <span>সাহায্য</span>
+        </button>
       </nav>
 
-      <div class="header-actions">
-        <button id="btn-auth-header" class="btn-utility btn-auth-pill is-hidden" type="button" tabindex="-1" title="Google অ্যাকাউন্ট ও ডেটা">
-          লগইন
-        </button>
-        <button id="btn-caregiver-toggle" class="btn-utility" type="button" title="মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
-          পরিচর্যাকারী মোড: বন্ধ
-        </button>
-      </div>
-    </header>
+      <button id="btn-caregiver-toggle" class="v2-nav-item v2-care-btn" type="button" aria-pressed="false" title="মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন">
+        <svg class="v2-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+        <span>পরিচর্যাকারী</span>
+      </button>
+    </aside>
+
+    <!-- Main Content Column -->
+    <div class="v2-main">
+      <!-- Top Calm Status Bar -->
+      <header class="v2-status-bar">
+        <div class="v2-status-left">
+          <span class="v2-pill v2-pill--state">
+            <span id="v2-status-dot" class="v2-dot" data-state="scan" aria-hidden="true"></span>
+            <span id="scan-state-label">স্ক্যান চলছে</span>
+          </span>
+          <span id="status-dwell" class="v2-pill">গতি ১.০ সেকেন্ড</span>
+          <span id="status-tts" class="v2-pill">ভয়েস: খুঁজছে…</span>
+        </div>
+
+        <div class="v2-status-right">
+          <button id="btn-auth-header" class="v2-top-btn" type="button" tabindex="-1" title="Google অ্যাকাউন্ট ও ডেটা সেটিংস খুলুন">
+            <svg class="v2-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+            <span>Google দিয়ে লগইন</span>
+          </button>
+          <button id="btn-fullscreen" class="v2-top-btn v2-top-btn--icon" type="button" tabindex="-1" aria-label="পূর্ণ স্ক্রিন" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
+            <svg class="v2-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+          </button>
+        </div>
+      </header>
 
     <!-- Visibility / Safety Banners -->
     <div id="banner-paused" class="state-banner state-banner--paused is-hidden" role="status" aria-live="polite">
@@ -59,35 +95,34 @@
       <button id="btn-feedback-undo" class="btn-resume-safe is-hidden" type="button">↶ পূর্বাবস্থায় ফেরান</button>
     </div>
 
-    <!-- WRITE VIEW (Phase 1) -->
+    <!-- WRITE VIEW (v2 Calm 3-Sheet Medical Layout) -->
     <main id="view-write" class="view-panel is-active">
-      <section class="editor-card" aria-label="Typed Bangla text">
-        <div class="editor-meta">
-          <span>লেখার ঘর · কার্সর শেষে থাকে (একবারে একটি পূর্ণ বর্ণ/যুক্তাক্ষর মুছে যায়)</span>
-          <div class="editor-style-pills">
-            <button id="pill-bold" class="style-pill style-pill--btn caregiver-only-pill" type="button" tabindex="-1" aria-pressed="false" title="গাঢ় (Bold)"><strong>B</strong></button>
-            <button id="pill-italic" class="style-pill style-pill--btn caregiver-only-pill" type="button" tabindex="-1" aria-pressed="false" title="বাঁকা (Italic)"><em>I</em></button>
-            <button id="pill-underline" class="style-pill style-pill--btn caregiver-only-pill" type="button" tabindex="-1" aria-pressed="false" title="নিচে দাগ (Underline)"><u>U</u></button>
-            <button id="btn-apply-lastword" class="style-pill style-pill--btn caregiver-only-pill" type="button" tabindex="-1" title="সক্রিয় ফরম্যাট শেষ শব্দে প্রয়োগ করুন">শেষ শব্দে</button>
-            <button id="btn-export-pdf" class="style-pill style-pill--export caregiver-only-pill inline-icon-text" type="button" tabindex="-1" title="PDF ফাইল ডাউনলোড করুন"><svg class="sahay-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> PDF</button>
-            <button id="btn-export-docx" class="style-pill style-pill--export caregiver-only-pill inline-icon-text" type="button" tabindex="-1" title="Word (.docx) ফাইল ডাউনলোড করুন"><svg class="sahay-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Word</button>
-            <span id="grapheme-count" class="style-pill">০ বর্ণ · ০ শব্দ</span>
+      <section class="editor-card v2-editor" aria-label="Typed Bangla text">
+        <div class="editor-tools caregiver-only-toolbar" aria-label="Caregiver formatting and export tools">
+          <div class="editor-tools-group">
+            <button id="pill-bold" class="v2-tool-btn style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="গাঢ় (Bold)"><strong>B</strong></button>
+            <button id="pill-italic" class="v2-tool-btn style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="বাঁকা (Italic)"><em>I</em></button>
+            <button id="pill-underline" class="v2-tool-btn style-pill--btn" type="button" tabindex="-1" aria-pressed="false" title="নিচে দাগ (Underline)"><u>U</u></button>
+            <button id="btn-apply-lastword" class="v2-tool-btn style-pill--btn" type="button" tabindex="-1" title="সক্রিয় ফরম্যাট শেষ শব্দে প্রয়োগ করুন">শেষ শব্দে</button>
+          </div>
+          <div class="editor-tools-group">
+            <button id="btn-export-pdf" class="v2-tool-btn inline-icon-text" type="button" tabindex="-1" title="PDF ফাইল ডাউনলোড করুন"><svg class="sahay-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> PDF</button>
+            <button id="btn-export-docx" class="v2-tool-btn inline-icon-text" type="button" tabindex="-1" title="Word (.docx) ফাইল ডাউনলোড করুন"><svg class="sahay-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Word</button>
+            <button id="btn-export-csv-toolbar" class="v2-tool-btn inline-icon-text" type="button" tabindex="-1" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন"><svg class="sahay-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> CSV লগ</button>
           </div>
         </div>
-        <div id="editor-output" class="editor-surface" aria-live="polite">
+        <div id="editor-output" class="editor-surface v2-editor-surface" aria-live="polite">
           <span class="editor-placeholder">এখানে আপনার লেখা দেখা যাবে… শুরু করতে সুইচ (Space) চাপুন</span><span class="editor-cursor" aria-hidden="true"></span>
+        </div>
+        <div class="v2-editor-footer">
+          <span id="ai-status-badge" class="ai-status-badge inline-icon-text is-hidden" title="অনলাইনে থাকলে স্থানীয় পরামর্শের পাশাপাশি Gemini AI সহায়তা করে"><svg class="sahay-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.4l-1.9-5.8L4 10.7l6.1-1.9L12 3z"/></svg> Gemini</span>
+          <span id="grapheme-count" class="v2-word-count">০ বর্ণ · ০ শব্দ</span>
         </div>
       </section>
 
-      <section class="keyboard-panel" aria-label="Bangla scanning keyboard">
-        <div class="keyboard-header">
-          <span id="kbd-page-label">বাংলা কিবোর্ড — পেজ ১ (সর্বাধিক ব্যবহৃত বর্ণ)</span>
-          <span class="keyboard-header-right">
-            <span id="ai-status-badge" class="ai-status-badge inline-icon-text is-hidden" title="অনলাইনে থাকলে স্থানীয় পরামর্শের পাশাপাশি Gemini AI সহায়তা করে"><svg class="sahay-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 10.7l-5.8 1.9L12 18.4l-1.9-5.8L4 10.7l6.1-1.9L12 3z"/></svg> Gemini</span>
-            <span id="scan-state-label">অবস্থা: সারি স্ক্যান হচ্ছে</span>
-          </span>
-        </div>
-        <div id="keyboard-rows" class="scan-rows"></div>
+      <section class="keyboard-panel v2-kbd-wrap" aria-label="Bangla scanning keyboard">
+        <div id="kbd-page-label" class="v2-kbd-note is-empty"></div>
+        <div id="keyboard-rows" class="scan-rows v2-keyboard-sheets"></div>
       </section>
     </main>
 
@@ -185,7 +220,7 @@
 
         <!-- Calm notice shown ONLY in single-switch mode -->
         <p class="cg-locked-hint">
-          আরও সেটিংস (প্রিসেট, ফন্ট, বিন্যাস, গতির সীমা, AI ও লগইন) দেখতে উপরের <strong>‘পরিচর্যাকারী মোড’</strong> চালু করুন।
+          আরও সেটিংস (প্রিসেট, ফন্ট, বিন্যাস, গতির সীমা, AI ও লগইন) দেখতে <strong>‘পরিচর্যাকারী’</strong> মোড চালু করুন।
         </p>
 
         <!-- CAREGIVER SECTION (Dark Slate Header + Left Vertical Sidebar + Content Panel; hidden in switch mode) -->
@@ -401,8 +436,8 @@
                     <button id="btn-export-csv" class="btn-utility" type="button" title="সেশন ইভেন্ট CSV লগ ডাউনলোড করুন">
                       CSV লগ ডাউনলোড (<span id="log-count">০</span>)
                     </button>
-                    <button id="btn-fullscreen" class="btn-utility inline-icon-text" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
-                      <svg class="sahay-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> পূর্ণ স্ক্রিন
+                    <button id="btn-fullscreen-settings" class="btn-utility inline-icon-text" type="button" tabindex="-1" title="পূর্ণ স্ক্রিন (Fullscreen) চালু বা বন্ধ করুন">
+                      <svg class="sahay-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg> পূর্ণ স্ক্রিন
                     </button>
                   </div>
                 </div>
@@ -451,18 +486,18 @@
       </div>
     </section>
 
-    <!-- Bottom Status Bar -->
-    <footer class="status-bar">
-      <div class="status-pills">
-        <span id="status-dwell" class="status-pill">স্ক্যান গতি: ১.০০ সে. (১০০০ ms)</span>
-        <span id="status-switch-label" class="status-pill">সেশন লেবেল: হাত (সেটিংস)</span>
-        <span id="status-tts" class="status-pill">ভয়েস: খুঁজছে…</span>
-        <button id="status-adaptive" class="status-pill status-pill--btn" type="button" tabindex="-1" title="স্বয়ংক্রিয় গতি ও বেসলাইন নিয়ন্ত্রণ খুলুন">স্বয়ংক্রিয় গতি: বন্ধ (বেসলাইন বাকি)</button>
-      </div>
-      <button id="btn-sim-switch" class="btn-switch-sim" type="button" title="মাউস দিয়ে সুইচ চাপ পরীক্ষা করুন (Space-এর সমান)">
-        সুইচ চাপুন (Space)
-      </button>
-    </footer>
+      <!-- Quiet Minimal Footer Utility Line (preserves session label, adaptive status & switch sim without clutter) -->
+      <footer class="v2-quiet-footer">
+        <div class="v2-quiet-left">
+          <span id="status-switch-label" class="v2-quiet-item">সেশন লেবেল: হাত (সেটিংস)</span>
+          <span class="v2-quiet-sep" aria-hidden="true">·</span>
+          <button id="status-adaptive" class="v2-quiet-btn" type="button" tabindex="-1" title="স্বয়ংক্রিয় গতি ও বেসলাইন নিয়ন্ত্রণ খুলুন">স্বয়ংক্রিয় গতি: বন্ধ (বেসলাইন বাকি)</button>
+        </div>
+        <button id="btn-sim-switch" class="v2-quiet-btn v2-quiet-switch" type="button" title="মাউস দিয়ে সুইচ চাপ পরীক্ষা করুন (Space-এর সমান)">
+          সুইচ চাপুন (Space)
+        </button>
+      </footer>
+    </div>
   </div>
 
   <!-- Scannable Menu Overlay -->

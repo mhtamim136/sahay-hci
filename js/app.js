@@ -158,8 +158,10 @@ const dom = {
   btnApplyLastWord: document.getElementById("btn-apply-lastword"),
   btnExportPdf: document.getElementById("btn-export-pdf"),
   btnExportDocx: document.getElementById("btn-export-docx"),
+  btnExportCsvToolbar: document.getElementById("btn-export-csv-toolbar"),
   kbdPageLabel: document.getElementById("kbd-page-label"),
   scanStateLabel: document.getElementById("scan-state-label"),
+  v2StatusDot: document.getElementById("v2-status-dot"),
   keyboardRows: document.getElementById("keyboard-rows"),
   bannerPaused: document.getElementById("banner-paused"),
   bannerAsleep: document.getElementById("banner-asleep"),
@@ -174,6 +176,7 @@ const dom = {
   statusAdaptive: document.getElementById("status-adaptive"),
   logCount: document.getElementById("log-count"),
   btnFullscreen: document.getElementById("btn-fullscreen"),
+  btnFullscreenSettings: document.getElementById("btn-fullscreen-settings"),
   btnExportCsv: document.getElementById("btn-export-csv"),
   btnCaregiverToggle: document.getElementById("btn-caregiver-toggle"),
   btnExitCaregiver: document.getElementById("btn-exit-caregiver"),
@@ -446,7 +449,8 @@ function applyVisualSettings(s) {
   root.style.setProperty("--hl-cell-ring", theme.cellRing);
   root.style.setProperty("--hl-border-width", borderWidth);
 
-  dom.statusDwell.textContent = `স্ক্যান গতি: ${toBnDigits((s.dwellMs / 1000).toFixed(2))} সে. (${toBnDigits(s.dwellMs)} ms)`;
+  dom.statusDwell.textContent = `গতি ${toBnDigits((s.dwellMs / 1000).toFixed(1))} সেকেন্ড`;
+  dom.statusDwell.title = `স্ক্যান গতি: ${toBnDigits(s.dwellMs)} ms`;
   dom.statusSwitchLabel.textContent = `সেশন লেবেল: ${s.sessionLabel === "foot" ? "পা (সেটিংস)" : "হাত (সেটিংস)"}`;
   updateAdaptiveStatusLabel();
   syncSettingsControls();
@@ -781,27 +785,48 @@ function renderGrid(
   const rowEls = [];
   const cellEls = [];
 
+  // v2 3-Sheet Semantic Grouping for Write & Practice keyboards
+  let wordsSheet = null;
+  let lettersSheet = null;
+  let actsSheet = null;
+  if (isWrite && !isOverlay) {
+    wordsSheet = document.createElement("div");
+    wordsSheet.className = "v2-sheet v2-sheet--words";
+    lettersSheet = document.createElement("div");
+    lettersSheet.className = "v2-sheet v2-sheet--letters";
+    actsSheet = document.createElement("div");
+    actsSheet.className = "v2-sheet v2-sheet--acts";
+    container.append(wordsSheet, lettersSheet, actsSheet);
+  }
+
   rows.forEach((row, rIdx) => {
     const rowEl = document.createElement("div");
     rowEl.className = isOverlay ? "overlay-scan-row" : "scan-row";
     if (rowClass) rowEl.classList.add(rowClass);
 
+    let targetSheet = container;
     if (isWrite && rIdx === 0) {
       rowEl.classList.add("scan-row--suggestion");
       if (row.length === 0) {
         rowEl.classList.add("is-empty-placeholder");
         rowEl.textContent = "এই অংশের জন্য শব্দ পরামর্শ নেই — বর্ণ বেছে টাইপ করুন";
       }
+      if (wordsSheet) targetSheet = wordsSheet;
     } else if (isWrite && row.some((k) => k.isSmartKar)) {
       rowEl.classList.add("scan-row--smart-kar");
+      if (lettersSheet) targetSheet = lettersSheet;
     } else if (isWrite && rIdx === rows.length - 1) {
       rowEl.classList.add("scan-row--recovery");
+      if (actsSheet) targetSheet = actsSheet;
     } else if (
       isWrite &&
       row.some((k) => k.cmd === "space" || k.cmd === "menu" || k.cmd === "page2" || k.cmd === "page1")
     ) {
       rowEl.classList.add("scan-row--cmd");
       if (row.length === 5) rowEl.classList.add("scan-row--cmd-5");
+      if (actsSheet) targetSheet = actsSheet;
+    } else if (isWrite && lettersSheet) {
+      targetSheet = lettersSheet;
     }
 
     const rowCells = [];
@@ -810,7 +835,7 @@ function renderGrid(
       // Caregiver click support (does not steal focus); explain calmly when Caregiver is OFF
       btn.addEventListener("click", () => {
         if (!caregiverMode) {
-          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে ‘পরিচর্যাকারী’ মোড চালু করুন।");
           return;
         }
         handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
@@ -826,13 +851,17 @@ function renderGrid(
       lbl.className = "settings-scan-group-label";
       lbl.textContent = groupLabels[rIdx];
       wrap.append(lbl, rowEl);
-      container.appendChild(wrap);
+      targetSheet.appendChild(wrap);
     } else {
-      container.appendChild(rowEl);
+      targetSheet.appendChild(rowEl);
     }
     rowEls.push(rowEl);
     cellEls.push(rowCells);
   });
+
+  if (wordsSheet && wordsSheet.children.length === 0) wordsSheet.remove();
+  if (lettersSheet && lettersSheet.children.length === 0) lettersSheet.remove();
+  if (actsSheet && actsSheet.children.length === 0) actsSheet.remove();
 
   return { rowEls, cellEls };
 }
@@ -924,7 +953,7 @@ function renderPatientSettingsDOM() {
       btn.classList.add("pcard-btn");
       btn.addEventListener("click", () => {
         if (!caregiverMode) {
-          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে ‘পরিচর্যাকারী’ মোড চালু করুন।");
           return;
         }
         handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
@@ -949,7 +978,7 @@ function renderPatientSettingsDOM() {
     const btn = createKeyButton(item);
     btn.addEventListener("click", () => {
       if (!caregiverMode) {
-        showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+        showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে ‘পরিচর্যাকারী’ মোড চালু করুন।");
         return;
       }
       handleSelectItem(item, { row: 4, col: cIdx, selectionId: null, fromCaregiverClick: true });
@@ -1003,7 +1032,7 @@ function renderPhraseBoardDOM() {
       const btn = createKeyButton(item);
       btn.addEventListener("click", () => {
         if (!caregiverMode) {
-          showFeedback("মাউস দিয়ে সরাসরি বাক্য চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          showFeedback("মাউস দিয়ে সরাসরি বাক্য চাপতে ‘পরিচর্যাকারী’ মোড চালু করুন।");
           return;
         }
         handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
@@ -1139,7 +1168,8 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
         activeRow = r;
       }
       if (stateTextEl) {
-        stateTextEl.textContent = `অবস্থা: সারি ${toBnDigits(r + 1)} স্ক্যান হচ্ছে (সুইচ চাপলে এই সারি বাছাই হবে)`;
+        stateTextEl.textContent = `স্ক্যান চলছে · সারি ${toBnDigits(r + 1)}`;
+        if (dom.v2StatusDot) dom.v2StatusDot.dataset.state = "scan";
       }
     },
     showCell(r, c) {
@@ -1162,7 +1192,8 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
         activeCell = [r, c];
       }
       if (stateTextEl) {
-        stateTextEl.textContent = `অবস্থা: সারি ${toBnDigits(r + 1)}-এর কলাম ${toBnDigits(c + 1)} (সুইচ চাপলে বাছাই হবে)`;
+        stateTextEl.textContent = `স্ক্যান চলছে · সারি ${toBnDigits(r + 1)}, ঘর ${toBnDigits(c + 1)}`;
+        if (dom.v2StatusDot) dom.v2StatusDot.dataset.state = "scan";
       }
     },
     flash(r, c) {
@@ -1181,7 +1212,10 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
       if (!caregiverMode) {
         dom.bannerPaused.classList.remove("is-hidden");
       }
-      if (stateTextEl) stateTextEl.textContent = "অবস্থা: বিরতি (Paused)";
+      if (stateTextEl) {
+        stateTextEl.textContent = caregiverMode ? "পরিচর্যাকারী মোড, স্ক্যান বন্ধ" : "বিরতি। চালু করতে সুইচ চাপুন";
+        if (dom.v2StatusDot) dom.v2StatusDot.dataset.state = caregiverMode ? "caregiver" : "pause";
+      }
     },
     showAsleep() {
       clearHighlights();
@@ -1199,7 +1233,10 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
           dom.bannerAsleep.classList.remove("is-hidden");
         }
       }
-      if (stateTextEl) stateTextEl.textContent = "অবস্থা: বিশ্রাম (সুইচ চাপুন)";
+      if (stateTextEl) {
+        stateTextEl.textContent = "বিশ্রাম অবস্থায় আছে — সুইচ চাপুন";
+        if (dom.v2StatusDot) dom.v2StatusDot.dataset.state = "asleep";
+      }
     },
     clear() {
       clearHighlights();
@@ -1263,14 +1300,13 @@ function updateAccountUI(statusMsg = "", isError = false) {
   if (dom.btnAuthHeader) {
     if (currentUser) {
       const shortName = (currentUser.displayName || currentUser.email || "লগইন").split(/\s+/)[0].slice(0, 12);
-      dom.btnAuthHeader.classList.add("inline-icon-text", "is-signed-in");
-      setInlineIconLabel(dom.btnAuthHeader, "check", shortName, 14);
-      dom.btnAuthHeader.title = `লগইন করা: ${currentUser.email || currentUser.displayName || ""}`;
+      dom.btnAuthHeader.classList.add("is-signed-in");
+      setInlineIconLabel(dom.btnAuthHeader, "check", `${shortName} · সিঙ্ক চালু`, 15);
+      dom.btnAuthHeader.title = `লগইন করা: ${currentUser.email || currentUser.displayName || ""} — অ্যাকাউন্ট ও ডেটা খুলতে ক্লিক করুন`;
     } else {
-      dom.btnAuthHeader.classList.add("inline-icon-text");
       dom.btnAuthHeader.classList.remove("is-signed-in");
-      setInlineIconLabel(dom.btnAuthHeader, "user", "লগইন", 14);
-      dom.btnAuthHeader.title = "Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (পরিচর্যাকারীর জন্য)";
+      setInlineIconLabel(dom.btnAuthHeader, "user", "Google দিয়ে লগইন", 15);
+      dom.btnAuthHeader.title = "Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (অ্যাকাউন্ট ও ডেটা খুলবে)";
     }
   }
   if (dom.accountStatusTitle) {
@@ -1588,13 +1624,18 @@ function rebuildWriteKeyboard({ restart = false } = {}) {
   dom.keyboardRows?.closest(".keyboard-panel")?.classList.toggle("has-smart-kar", hasSmartKar);
   const layoutTag = settings.writeLayout === "alphabetical" ? "বর্ণানুক্রমিক" : "ফ্রিকোয়েন্সি";
   if (hasSmartKar) {
-    const extraKarHint = writePage === 1 ? " · আরও কার (কূ/কৃ/কৈ/কৌ): ‘আরও’ পেজ ২" : "";
-    dom.kbdPageLabel.textContent = `‘${signPreview.signBase}’-এর কার-চিহ্ন (সারি ১)${extraKarHint} · ${layoutTag} (পেজ ${toBnDigits(writePage)})`;
+    const extraKarHint = writePage === 1 ? " · আরও কার (কূ/কৃ/কৈ/কৌ): ‘আরও বর্ণ’" : "";
+    dom.kbdPageLabel.textContent = `‘${signPreview.signBase}’-এর কার-চিহ্ন${extraKarHint}`;
+    dom.kbdPageLabel.classList.remove("is-empty");
+  } else if (writePage === 2) {
+    dom.kbdPageLabel.textContent = `${layoutTag} — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)`;
+    dom.kbdPageLabel.classList.remove("is-empty");
+  } else if (settings.writeLayout === "alphabetical") {
+    dom.kbdPageLabel.textContent = "বর্ণানুক্রমিক কিবোর্ড — পেজ ১";
+    dom.kbdPageLabel.classList.remove("is-empty");
   } else {
-    dom.kbdPageLabel.textContent =
-      writePage === 2
-        ? `বাংলা কিবোর্ড (${layoutTag}) — পেজ ২ (অতিরিক্ত বর্ণ ও যুক্তাক্ষর)`
-        : `বাংলা কিবোর্ড (${layoutTag}) — পেজ ১`;
+    dom.kbdPageLabel.textContent = "";
+    dom.kbdPageLabel.classList.add("is-empty");
   }
   writeGrid = renderGrid(dom.keyboardRows, rows, {
     isWrite: true,
@@ -2782,10 +2823,17 @@ function setCaregiverMode(enabled) {
   caregiverMode = Boolean(enabled);
   document.body.dataset.mode = caregiverMode ? "caregiver" : "switch";
   dom.btnCaregiverToggle.classList.toggle("is-caregiver-on", caregiverMode);
-  dom.btnCaregiverToggle.textContent = caregiverMode
-    ? "পরিচর্যাকারী মোড: চালু"
-    : "পরিচর্যাকারী মোড: বন্ধ";
+  dom.btnCaregiverToggle.setAttribute("aria-pressed", String(caregiverMode));
+  dom.btnCaregiverToggle.title = caregiverMode
+    ? "পরিচর্যাকারী মোড চালু আছে — এক-সুইচ মোডে ফিরতে ক্লিক করুন"
+    : "মাউস/টাচ দিয়ে পরিচর্যাকারী মোড চালু বা বন্ধ করুন";
   dom.bannerCaregiver.classList.toggle("is-hidden", !caregiverMode);
+  if (dom.scanStateLabel) {
+    dom.scanStateLabel.textContent = caregiverMode ? "পরিচর্যাকারী মোড, স্ক্যান বন্ধ" : "স্ক্যান চলছে";
+  }
+  if (dom.v2StatusDot) {
+    dom.v2StatusDot.dataset.state = caregiverMode ? "caregiver" : "scan";
+  }
 
   if (currentTab === "phrases") {
     renderCaregiverPhraseEditor();
@@ -3226,14 +3274,25 @@ dom.statusAdaptive.addEventListener("click", () => {
 });
 
 function updateFullscreenButton() {
-  if (!dom.btnFullscreen) return;
   const isFs = Boolean(document.fullscreenElement);
-  dom.btnFullscreen.classList.add("inline-icon-text");
-  setInlineIconLabel(dom.btnFullscreen, "fullscreen", isFs ? "পূর্ণ স্ক্রিন বন্ধ" : "পূর্ণ স্ক্রিন", 14);
-  dom.btnFullscreen.classList.toggle("is-caregiver-on", isFs);
+  if (dom.btnFullscreen) {
+    dom.btnFullscreen.classList.toggle("is-caregiver-on", isFs);
+    dom.btnFullscreen.setAttribute("aria-label", isFs ? "পূর্ণ স্ক্রিন বন্ধ" : "পূর্ণ স্ক্রিন");
+    dom.btnFullscreen.title = isFs ? "পূর্ণ স্ক্রিন বন্ধ করুন" : "পূর্ণ স্ক্রিন (Fullscreen) চালু করুন";
+  }
+  if (dom.btnFullscreenSettings) {
+    dom.btnFullscreenSettings.classList.add("inline-icon-text");
+    setInlineIconLabel(
+      dom.btnFullscreenSettings,
+      "fullscreen",
+      isFs ? "পূর্ণ স্ক্রিন বন্ধ" : "পূর্ণ স্ক্রিন",
+      14
+    );
+    dom.btnFullscreenSettings.classList.toggle("is-caregiver-on", isFs);
+  }
 }
 
-dom.btnFullscreen?.addEventListener("click", async () => {
+async function toggleFullscreen() {
   try {
     if (!document.fullscreenElement) {
       await document.documentElement.requestFullscreen();
@@ -3244,19 +3303,37 @@ dom.btnFullscreen?.addEventListener("click", async () => {
     showFeedback("এই ব্রাউজারে পূর্ণ স্ক্রিন চালু করা যায়নি।", true);
   }
   updateFullscreenButton();
+}
+
+dom.btnFullscreen?.addEventListener("click", async () => {
+  await toggleFullscreen();
   dom.btnFullscreen.blur();
+});
+
+dom.btnFullscreenSettings?.addEventListener("click", async () => {
+  await toggleFullscreen();
+  dom.btnFullscreenSettings.blur();
 });
 
 document.addEventListener("fullscreenchange", updateFullscreenButton);
 
-dom.btnExportCsv.addEventListener("click", () => {
+function triggerCsvDownload() {
   const csv = logger.toCSV();
   downloadBlob(
     new Blob([csv], { type: "text/csv;charset=utf-8;" }),
     `sahay-log-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.csv`
   );
   showFeedback(`CSV লগ ডাউনলোড হয়েছে (${toBnDigits(logger.getEvents().length)} টি ইভেন্ট)।`);
+}
+
+dom.btnExportCsv?.addEventListener("click", () => {
+  triggerCsvDownload();
   dom.btnExportCsv.blur();
+});
+
+dom.btnExportCsvToolbar?.addEventListener("click", () => {
+  triggerCsvDownload();
+  dom.btnExportCsvToolbar.blur();
 });
 
 // Track manual pointer/touch scrolling so auto-scan never fights the caregiver
@@ -3274,6 +3351,9 @@ dom.btnAuthHeader?.addEventListener("click", () => {
   closeOverlay({ resumeWrite: false });
   switchTab("settings");
   switchCaregiverTab("account");
+  if (!caregiverMode) {
+    setCaregiverMode(true);
+  }
   dom.btnAuthHeader.blur();
 });
 

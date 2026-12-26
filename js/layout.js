@@ -222,12 +222,12 @@ export function buildPostMarkRow(signBase) {
 export const WRITE_CMD_PAGE_1 = [
   cmd("space", "স্পেস", { role: "action", icon: "␣" }),
   key("।", "।", "punct"),
-  cmd("speak", "বলুন", { role: "speak", icon: "🔊" }),
-  cmd("backspace", "মুছুন", { role: "danger", icon: "⌫" }),
-  cmd("page2", "আরও", { role: "page", icon: "➜" }),
+  cmd("speak", "বলুন", { role: "speak", icon: "volume" }),
+  cmd("backspace", "মুছুন", { role: "danger_subtle", icon: "backspace" }),
+  cmd("page2", "আরও বর্ণ", { role: "page", icon: "arrowRight" }),
   key("?", "?", "punct"),
-  cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "💬" }),
-  cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
+  cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "chat" }),
+  cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
 ];
 
 export const WRITE_CMD_PAGE_2 = [

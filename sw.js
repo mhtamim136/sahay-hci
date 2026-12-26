@@ -8,7 +8,7 @@
  * - /api/*, Firebase CDN, Google Auth/APIs: Always Network-Only (never cached).
  */
 
-const CACHE_NAME = "sahay-app-v3";
+const CACHE_NAME = "sahay-app-v4";
 
 const CORE_PRECACHE = [
   "/",
@@ -22,6 +22,7 @@ const CORE_PRECACHE = [
   "/assets/icon-maskable-512.png",
   "/css/fonts.css",
   "/css/style.css",
+  "/css/v2.css",
   "/fonts/baloo-da-2-bengali-400.woff2",
   "/fonts/baloo-da-2-latin-400.woff2",
   "/fonts/hind-siliguri-bengali-400.woff2",
