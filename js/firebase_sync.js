@@ -10,7 +10,7 @@
 
 import { sanitizeNgramModel, mergeNgramModels, hasAnyTrainingData } from "./personal_model.js";
 import { sanitizeCategories } from "./phrases.js";
-import { sanitizeSettings } from "./storage.js";
+import { sanitizeSettings, GEMINI_CONSENT_VERSION } from "./storage.js";
 
 const FIREBASE_VERSION = "11.4.0";
 const AUTH_HINT_KEY = "sahay_auth_hint_v1";
@@ -208,8 +208,13 @@ export async function pullUserCloudData(uid) {
     fs.getDoc(userDocRef(db, fs, uid, "phrases")),
     fs.getDoc(userDocRef(db, fs, uid, "ngrams")),
   ]);
+  const rawRemoteSettings = setSnap.exists() ? (setSnap.data()?.settings || {}) : null;
+  const settingsMigrated = Boolean(
+    rawRemoteSettings && Number(rawRemoteSettings.geminiConsentV) !== GEMINI_CONSENT_VERSION
+  );
   return {
-    settings: setSnap.exists() ? sanitizeSettings(setSnap.data()?.settings || {}) : null,
+    settings: rawRemoteSettings ? sanitizeSettings(rawRemoteSettings) : null,
+    settingsMigrated,
     phrases: phrSnap.exists() ? sanitizeCategories(phrSnap.data()?.categories || []) : null,
     ngrams: ngSnap.exists() ? sanitizeNgramModel(ngSnap.data() || {}) : null,
   };

@@ -124,7 +124,15 @@ run("Settings validation preserves independent keyboard & text fonts/sizes and e
   assert.equal(allCmds.includes("caregiver_mode"), false); // Never expose lockout toggle in scan grid
   assert.deepEqual(
     sRows[sRows.length - 1].map((c) => c.cmd),
-    ["toggle_sound_feedback", "toggle_auto_speak", "navigate", "menu", "pause"]
+    ["navigate", "menu", "pause"]
+  );
+  assert.deepEqual(
+    sRows[2].map((c) => c.cmd),
+    ["toggle_sound_feedback", "toggle_auto_speak", "test_voice"]
+  );
+  assert.deepEqual(
+    sRows[3].map((c) => c.cmd),
+    ["cycle_app_theme", "cycle_hl_theme"]
   );
   assert.deepEqual(
     buildHelpRows()[0].map((c) => c.cmd),

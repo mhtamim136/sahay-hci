@@ -9,6 +9,8 @@ import {
   loadSettings,
   saveSettings,
   cycleOption,
+  computePatientStepDwell,
+  GEMINI_CONSENT_VERSION,
   FONT_OPTIONS,
   HIGHLIGHT_THEMES,
   APP_THEMES,
@@ -163,6 +165,7 @@ const dom = {
   bannerAsleep: document.getElementById("banner-asleep"),
   bannerCaregiver: document.getElementById("banner-caregiver"),
   bannerFeedback: document.getElementById("banner-feedback"),
+  feedbackIcon: document.getElementById("feedback-icon"),
   feedbackText: document.getElementById("feedback-text"),
   btnFeedbackUndo: document.getElementById("btn-feedback-undo"),
   statusDwell: document.getElementById("status-dwell"),
@@ -258,19 +261,33 @@ const dom = {
   practiceKeyboardRows: document.getElementById("practice-keyboard-rows"),
 };
 
+function setInlineIconLabel(el, iconName, text, size = 14) {
+  if (!el) return;
+  el.textContent = "";
+  const svg = createSvgIcon(iconName, size);
+  if (svg) el.appendChild(svg);
+  const span = document.createElement("span");
+  span.textContent = text;
+  el.appendChild(span);
+}
+
 function updateTtsStatus(state) {
   if (!dom.statusTts) return;
   const info = tts.getStatusSummary();
   if (state === "speaking") {
-    dom.statusTts.textContent = "🔊 কথা বলছে…";
+    dom.statusTts.classList.add("inline-icon-text");
+    setInlineIconLabel(dom.statusTts, "volume", "কথা বলছে…", 13);
     dom.statusTts.title = info.voiceName || "";
   } else if (info.hasBanglaVoice) {
+    dom.statusTts.classList.remove("inline-icon-text");
     dom.statusTts.textContent = `ভয়েস: ${info.shortVoiceName || info.voiceName}`;
     dom.statusTts.title = info.voiceName;
   } else if (state === "loading") {
+    dom.statusTts.classList.remove("inline-icon-text");
     dom.statusTts.textContent = "ভয়েস: খুঁজছে…";
     dom.statusTts.title = "";
   } else {
+    dom.statusTts.classList.remove("inline-icon-text");
     dom.statusTts.textContent = "ভয়েস: পাওয়া যায়নি";
     dom.statusTts.title = "";
   }
@@ -297,7 +314,9 @@ const adaptive = new AdaptiveController({
     });
     applyVisualSettings(settings);
     showFeedback(
-      `✅ বেসলাইন সম্পন্ন! মধ্যক সময় ${toBnDigits((baseline.baseSelMs / 1000).toFixed(1))} সে. — এখন স্বয়ংক্রিয় গতি চালু করতে পারবেন।`
+      `বেসলাইন সম্পন্ন! মধ্যক সময় ${toBnDigits((baseline.baseSelMs / 1000).toFixed(1))} সে. — এখন স্বয়ংক্রিয় গতি চালু করতে পারবেন।`,
+      false,
+      { icon: "check" }
     );
   },
   onDwellChange: (newDwell, oldDwell, info) => {
@@ -311,9 +330,9 @@ const adaptive = new AdaptiveController({
     updateLogCount();
     const msg =
       newDwell < oldDwell
-        ? `⚡ আপনার দক্ষতা বেড়েছে — স্ক্যান গতি এখন ${(newDwell / 1000).toFixed(2)} সে. (${newDwell} ms)`
-        : `🐢 ভুল এড়াতে স্ক্যান গতি সহজ করা হয়েছে: ${(newDwell / 1000).toFixed(2)} সে. (${newDwell} ms)`;
-    showFeedback(msg);
+        ? `আপনার দক্ষতা বেড়েছে — স্ক্যান গতি এখন ${toBnDigits((newDwell / 1000).toFixed(2))} সে. (${toBnDigits(newDwell)} ms)`
+        : `ভুল এড়াতে স্ক্যান গতি সহজ করা হয়েছে: ${toBnDigits((newDwell / 1000).toFixed(2))} সে. (${toBnDigits(newDwell)} ms)`;
+    showFeedback(msg, false, { icon: newDwell < oldDwell ? "zap" : "clock" });
   },
 });
 
@@ -412,6 +431,7 @@ function maybeSpeakCompletedWord(word) {
 function applyVisualSettings(s) {
   const root = document.documentElement;
   document.body.dataset.theme = s.appTheme || "dark";
+  document.body.dataset.hl = s.highlightTheme || "amber";
   const theme = HIGHLIGHT_THEMES[s.highlightTheme] || HIGHLIGHT_THEMES.amber;
   const borderWidth = s.highlightSize === "extra" ? "6px" : s.highlightSize === "normal" ? "3px" : "4px";
 
@@ -448,18 +468,12 @@ function updateSettings(patch, { rebuildScanGrid = true } = {}) {
     rebuildWriteKeyboard({ restart: false });
   }
   if (rebuildScanGrid && currentTab === "settings" && tabScanner && !pendingTabRebuild) {
-    const rows = buildSettingsRows({
-      settings,
-      adaptiveEnabled: adaptive.enabled,
-      hasBaseline: Boolean(settings.baseline),
-      voiceSummary: tts.getStatusSummary(),
-    });
-    tabGrid = renderGrid(dom.settingsScanRows, rows, {
-      rowClass: "scan-row--settings",
-      groupLabels: SETTINGS_ROW_GROUPS,
-    });
-    tabScanner.setRows(rows);
+    const built = renderPatientSettingsDOM();
+    tabGrid = built.grid;
+    tabScanner.setRows(built.rows);
     if (!caregiverMode) tabScanner.start();
+  } else if (currentTab === "settings") {
+    syncPatientSettingsDOM();
   }
 }
 
@@ -515,7 +529,7 @@ function syncSettingsControls() {
   if (dom.setBoardMode) dom.setBoardMode.value = settings.boardMode || "full";
   if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
   if (dom.setAutoSpeak) dom.setAutoSpeak.value = settings.autoSpeakWord ? "true" : "false";
-  if (dom.setGeminiEnabled) dom.setGeminiEnabled.value = settings.geminiEnabled !== false ? "true" : "false";
+  if (dom.setGeminiEnabled) dom.setGeminiEnabled.value = settings.geminiEnabled ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);
   if (dom.valKbdSize) dom.valKbdSize.textContent = toBnDigits(settings.kbdFontSize);
@@ -550,9 +564,19 @@ function updateAdaptiveStatusLabel() {
   }
 }
 
-function showFeedback(message, isWarning = false, { onUndo = null, durationMs = 3400 } = {}) {
+function showFeedback(message, isWarning = false, { onUndo = null, durationMs = 3400, icon = "" } = {}) {
   clearTimeout(feedbackTimer);
   pendingFeedbackUndo = typeof onUndo === "function" ? onUndo : null;
+  if (dom.feedbackIcon) {
+    dom.feedbackIcon.innerHTML = "";
+    const svg = icon ? createSvgIcon(icon, 15) : null;
+    if (svg) {
+      dom.feedbackIcon.appendChild(svg);
+      dom.feedbackIcon.classList.remove("is-hidden");
+    } else {
+      dom.feedbackIcon.classList.add("is-hidden");
+    }
+  }
   dom.feedbackText.textContent = message;
   if (dom.btnFeedbackUndo) {
     dom.btnFeedbackUndo.classList.toggle("is-hidden", !pendingFeedbackUndo);
@@ -676,6 +700,11 @@ function syncGridCommandLabels(targetGrid, rows) {
       if (labelEl) {
         labelEl.textContent = item.display;
       }
+      const subEl = btn.querySelector(".scan-key-sub");
+      if (subEl && item.subLabel !== undefined) {
+        subEl.textContent = item.subLabel;
+        subEl.classList.toggle("is-accent", item.active === true || item.cmd === "cycle_app_theme" || item.cmd === "cycle_hl_theme");
+      }
       if (typeof item.active === "boolean") {
         btn.classList.toggle("is-toggle-on", item.active);
         btn.classList.toggle("is-toggle-off", !item.active);
@@ -708,13 +737,15 @@ function createKeyButton(item, signPreview = null) {
   } else {
     btn.classList.add("scan-key--cmd");
     if (item.role) btn.classList.add(`scan-key--role-${item.role}`);
-    if (typeof item.active === "boolean") {
+    if (typeof item.active === "boolean" && !item.subLabel) {
       btn.classList.add(item.active ? "is-toggle-on" : "is-toggle-off");
       const dotSpan = document.createElement("span");
       dotSpan.className = "toggle-dot";
       dotSpan.setAttribute("aria-hidden", "true");
       dotSpan.textContent = item.active ? "●" : "○";
       btn.appendChild(dotSpan);
+    } else if (typeof item.active === "boolean") {
+      btn.classList.add(item.active ? "is-toggle-on" : "is-toggle-off");
     }
     if (item.icon) {
       const iconSpan = document.createElement("span");
@@ -728,6 +759,15 @@ function createKeyButton(item, signPreview = null) {
     labelSpan.className = "scan-key-label";
     labelSpan.textContent = item.display;
     btn.appendChild(labelSpan);
+    if (item.subLabel !== undefined) {
+      const subSpan = document.createElement("span");
+      subSpan.className = "scan-key-sub";
+      if (item.active === true || item.cmd === "cycle_app_theme" || item.cmd === "cycle_hl_theme") {
+        subSpan.classList.add("is-accent");
+      }
+      subSpan.textContent = item.subLabel;
+      btn.appendChild(subSpan);
+    }
   }
   return btn;
 }
@@ -795,6 +835,133 @@ function renderGrid(
   });
 
   return { rowEls, cellEls };
+}
+
+const PATIENT_CARD_META = [
+  { mod: "blue", title: "স্ক্যান গতি", hint: "আলো কত তাড়াতাড়ি সরবে", readout: true },
+  { mod: "purple", title: "অক্ষরের আকার", hint: "লেখা ছোট বা বড়", readout: true },
+  { mod: "amber", title: "শব্দ", hint: "বিপ ও কথা", readout: false },
+  { mod: "rose", title: "চোখের আরাম", hint: "থিম ও হাইলাইট", readout: false },
+];
+
+function getPatientReadoutText(cardIdx) {
+  if (cardIdx === 0) return `${toBnDigits((settings.dwellMs / 1000).toFixed(1))} সেকেন্ড`;
+  if (cardIdx === 1) return toBnDigits(settings.kbdFontSize);
+  return "";
+}
+
+function syncPatientSettingsDOM() {
+  if (!dom.settingsScanRows) return;
+  const speedVal = dom.settingsScanRows.querySelector('[data-readout="0"]');
+  const sizeVal = dom.settingsScanRows.querySelector('[data-readout="1"]');
+  if (speedVal) speedVal.textContent = getPatientReadoutText(0);
+  if (sizeVal) sizeVal.textContent = getPatientReadoutText(1);
+  if (currentTab === "settings" && tabGrid?.cellEls?.length === 5) {
+    const rows = buildSettingsRows({
+      settings,
+      adaptiveEnabled: adaptive.enabled,
+      hasBaseline: Boolean(settings.baseline),
+      voiceSummary: tts.getStatusSummary(),
+    });
+    syncGridCommandLabels(tabGrid, rows);
+  }
+}
+
+function renderPatientSettingsDOM() {
+  const rows = buildSettingsRows({
+    settings,
+    adaptiveEnabled: adaptive.enabled,
+    hasBaseline: Boolean(settings.baseline),
+    voiceSummary: tts.getStatusSummary(),
+  });
+  dom.settingsScanRows.innerHTML = "";
+  const cardsGrid = document.createElement("div");
+  cardsGrid.className = "patient-cards-grid";
+
+  const rowEls = [];
+  const cellEls = [];
+
+  for (let rIdx = 0; rIdx < 4; rIdx++) {
+    const meta = PATIENT_CARD_META[rIdx];
+    const rowItems = rows[rIdx] || [];
+    const card = document.createElement("div");
+    card.className = `pcard pcard--${meta.mod}`;
+
+    const head = document.createElement("div");
+    head.className = "pcard-header";
+    const titleEl = document.createElement("span");
+    titleEl.className = "pcard-title";
+    titleEl.textContent = meta.title;
+    const hintEl = document.createElement("span");
+    hintEl.className = "pcard-hint";
+    hintEl.textContent = meta.hint;
+    head.append(titleEl, hintEl);
+
+    const ctrlWrap = document.createElement("div");
+    ctrlWrap.className = meta.readout
+      ? "pcard-controls pcard-controls--readout"
+      : rowItems.length === 3
+        ? "pcard-controls pcard-controls--3"
+        : "pcard-controls pcard-controls--2";
+
+    const rowCells = [];
+    rowItems.forEach((item, cIdx) => {
+      if (meta.readout && cIdx === 1) {
+        const readout = document.createElement("div");
+        readout.className = "pcard-readout";
+        readout.setAttribute("aria-live", "polite");
+        const pref = document.createElement("span");
+        pref.className = "pcard-readout-prefix";
+        pref.textContent = "এখন";
+        const val = document.createElement("strong");
+        val.className = "pcard-readout-value";
+        val.dataset.readout = String(rIdx);
+        val.textContent = getPatientReadoutText(rIdx);
+        readout.append(pref, val);
+        ctrlWrap.appendChild(readout);
+      }
+      const btn = createKeyButton(item);
+      btn.classList.add("pcard-btn");
+      btn.addEventListener("click", () => {
+        if (!caregiverMode) {
+          showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+          return;
+        }
+        handleSelectItem(item, { row: rIdx, col: cIdx, selectionId: null, fromCaregiverClick: true });
+      });
+      ctrlWrap.appendChild(btn);
+      rowCells.push(btn);
+    });
+
+    card.append(head, ctrlWrap);
+    cardsGrid.appendChild(card);
+    rowEls.push(card);
+    cellEls.push(rowCells);
+  }
+
+  dom.settingsScanRows.appendChild(cardsGrid);
+
+  // Row 4: Bottom 3-button Navigation Bar
+  const navRowEl = document.createElement("div");
+  navRowEl.className = "patient-nav-row";
+  const navItems = rows[4] || [];
+  const navCells = navItems.map((item, cIdx) => {
+    const btn = createKeyButton(item);
+    btn.addEventListener("click", () => {
+      if (!caregiverMode) {
+        showFeedback("মাউস দিয়ে সরাসরি বাটন চাপতে উপরের ‘পরিচর্যাকারী মোড’ চালু করুন।");
+        return;
+      }
+      handleSelectItem(item, { row: 4, col: cIdx, selectionId: null, fromCaregiverClick: true });
+    });
+    navRowEl.appendChild(btn);
+    return btn;
+  });
+  dom.settingsScanRows.appendChild(navRowEl);
+  rowEls.push(navRowEl);
+  cellEls.push(navCells);
+
+  return { rows, grid: { rowEls, cellEls } };
 }
 
 function renderPhraseBoardDOM() {
@@ -1024,8 +1191,8 @@ function createScannerUI(getDomGrid, stateTextEl = null) {
           const card = document.querySelector(".overlay-backdrop:not(.is-hidden) .overlay-card");
           if (card && !card.querySelector(".overlay-sleep-note")) {
             const note = document.createElement("div");
-            note.className = "overlay-sleep-note";
-            note.textContent = "💤 বিশ্রাম অবস্থায় আছে — আবার চালু করতে সুইচ (Space) চাপুন।";
+            note.className = "overlay-sleep-note inline-icon-text";
+            setInlineIconLabel(note, "moon", "বিশ্রাম অবস্থায় আছে — আবার চালু করতে সুইচ (Space) চাপুন।", 15);
             card.prepend(note);
           }
         } else {
@@ -1096,12 +1263,13 @@ function updateAccountUI(statusMsg = "", isError = false) {
   if (dom.btnAuthHeader) {
     if (currentUser) {
       const shortName = (currentUser.displayName || currentUser.email || "লগইন").split(/\s+/)[0].slice(0, 12);
-      dom.btnAuthHeader.textContent = `✓ ${shortName}`;
-      dom.btnAuthHeader.classList.add("is-signed-in");
+      dom.btnAuthHeader.classList.add("inline-icon-text", "is-signed-in");
+      setInlineIconLabel(dom.btnAuthHeader, "check", shortName, 14);
       dom.btnAuthHeader.title = `লগইন করা: ${currentUser.email || currentUser.displayName || ""}`;
     } else {
-      dom.btnAuthHeader.textContent = "👤 লগইন";
+      dom.btnAuthHeader.classList.add("inline-icon-text");
       dom.btnAuthHeader.classList.remove("is-signed-in");
+      setInlineIconLabel(dom.btnAuthHeader, "user", "লগইন", 14);
       dom.btnAuthHeader.title = "Google অ্যাকাউন্টে লগইন বা সিঙ্ক অবস্থা দেখুন (পরিচর্যাকারীর জন্য)";
     }
   }
@@ -1116,10 +1284,10 @@ function updateAccountUI(statusMsg = "", isError = false) {
       dom.accountStatusDesc.textContent = statusMsg;
     } else if (currentUser) {
       dom.accountStatusDesc.textContent =
-        "সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) ক্লাউডে সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+        "ক্লাউড সিঙ্ক: শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সিঙ্ক হয় না। (অনলাইন Gemini AI আলাদা ঐচ্ছিক অপশন — নিচে দেখুন।)";
     } else {
       dom.accountStatusDesc.textContent =
-        "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। পরিচর্যাকারী Google দিয়ে লগইন করলে সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram) অন্য ডিভাইসেও পাওয়া যাবে — পুরো বাক্য কখনোই সার্ভারে যায় না। অফলাইনে স্থানীয় পরামর্শ কাজ করে · অনলাইনে Gemini AI সহায়তা করে।";
+        "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। ক্লাউড সিঙ্ক: Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না। (অনলাইন Gemini AI আলাদা ঐচ্ছিক অপশন — নিচে দেখুন।)";
     }
   }
   dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(currentUser));
@@ -1216,7 +1384,7 @@ async function maybeFetchGeminiSuggestions(localList) {
   setAiBadgeVisible(false);
 
   if (currentTab !== "write" || activeOverlay) return;
-  if (settings.geminiEnabled === false) return;
+  if (!settings.geminiEnabled) return;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   // Only fetch next-word predictions when current word prefix is empty
   if (editor.getPrefix().trim()) return;
@@ -1322,7 +1490,8 @@ async function syncAfterLogin(user) {
       pendingNgramDelta = savePendingDelta({ words: {}, bigrams: {}, updatedAt: 0 });
     }
 
-    // 2. Settings: prefer cloud if present, otherwise seed cloud from local
+    // 2. Settings: prefer cloud if present, otherwise seed cloud from local.
+    //    If remote settings lacked current geminiConsentV, write the migrated false back once.
     if (remote.settings) {
       settings = saveSettings(remote.settings);
       applyVisualSettings(settings);
@@ -1330,6 +1499,13 @@ async function syncAfterLogin(user) {
       tts.setPreferredVoiceURI(settings.voiceURI);
       writeScanner?.setDwell(settings.dwellMs);
       tabScanner?.setDwell(settings.dwellMs);
+      if (remote.settingsMigrated) {
+        await pushUserSettings(user.uid, {
+          ...settings,
+          geminiEnabled: false,
+          geminiConsentV: GEMINI_CONSENT_VERSION,
+        }).catch(() => {});
+      }
     } else {
       await pushUserSettings(user.uid, settings).catch(() => {});
     }
@@ -1456,7 +1632,7 @@ async function handleExportPdf() {
     });
     const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
     downloadBlob(blob, `sahay-note-${stamp}.pdf`);
-    showFeedback("📄 ফরম্যাটসহ PDF ফাইল ডাউনলোড হয়েছে।");
+    showFeedback("ফরম্যাটসহ PDF ফাইল ডাউনলোড হয়েছে।", false, { icon: "fileText" });
   } catch (err) {
     console.error("PDF export failed:", err);
     showFeedback("PDF তৈরি করতে সমস্যা হয়েছে।", true);
@@ -1476,7 +1652,7 @@ function handleExportDocx() {
     });
     const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
     downloadBlob(blob, `sahay-note-${stamp}.docx`);
-    showFeedback("📝 ফরম্যাটসহ Word (.docx) ফাইল ডাউনলোড হয়েছে।");
+    showFeedback("ফরম্যাটসহ Word (.docx) ফাইল ডাউনলোড হয়েছে।", false, { icon: "fileText" });
   } catch (err) {
     console.error("DOCX export failed:", err);
     showFeedback("Word (.docx) তৈরি করতে সমস্যা হয়েছে।", true);
@@ -1528,7 +1704,7 @@ function recordTypingSelectionForAdaptive(kind, meta) {
   });
   if (res?.event === "calibration_progress") {
     updateAdaptiveStatusLabel();
-    showFeedback(`⏱ বেসলাইন মাপা হচ্ছে: ${toBnDigits(res.count)}/১০`);
+    showFeedback(`বেসলাইন মাপা হচ্ছে: ${toBnDigits(res.count)}/১০`, false, { icon: "clock" });
   }
 }
 
@@ -1975,9 +2151,9 @@ function handleSelectItem(item, meta) {
       playAlertChime(hasVoice ? 1 : 3);
       if (hasVoice) {
         tts.speak("দয়া করে একটু কাছে আসুন, আমার সহায়তা প্রয়োজন।");
-        showFeedback("🔔 সাহায্যের ডাক ও কণ্ঠ পাঠানো হয়েছে — দয়া করে কাছে আসুন!", true);
+        showFeedback("সাহায্যের ডাক ও কণ্ঠ পাঠানো হয়েছে — দয়া করে কাছে আসুন!", true, { icon: "bell" });
       } else {
-        showFeedback("🔔 বাংলা ভয়েস নেই — ৩ বার সতর্কতা রিং বাজানো হয়েছে! দয়া করে কাছে আসুন।", true);
+        showFeedback("বাংলা ভয়েস নেই — ৩ বার সতর্কতা রিং বাজানো হয়েছে! দয়া করে কাছে আসুন।", true, { icon: "bell" });
       }
       return "continue";
     }
@@ -1988,7 +2164,7 @@ function handleSelectItem(item, meta) {
       if (!res.ok) {
         showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
       } else {
-        showFeedback(`🔊 বলা হচ্ছে: "${text.trim()}"`);
+        showFeedback(`বলা হচ্ছে: "${text.trim()}"`, false, { icon: "volume" });
       }
       return "continue";
     }
@@ -2134,7 +2310,7 @@ function handleSelectItem(item, meta) {
       } else {
         switchTab("write");
       }
-      showFeedback("⏱ Baseline মাপা শুরু হয়েছে — লিখুন পাতায় স্থির গতিতে ১০টি অক্ষর বা শব্দ নির্বাচন করুন।");
+      showFeedback("Baseline মাপা শুরু হয়েছে — লিখুন পাতায় স্থির গতিতে ১০টি অক্ষর বা শব্দ নির্বাচন করুন।", false, { icon: "clock" });
       return "navigate";
 
     case "toggle_adaptive": {
@@ -2161,25 +2337,19 @@ function handleSelectItem(item, meta) {
           overlayScanner?.setRows(rows);
         }
       } else if (currentTab === "settings") {
-        const rows = buildSettingsRows({
-          settings,
-          adaptiveEnabled: adaptive.enabled,
-          hasBaseline: Boolean(settings.baseline),
-          voiceSummary: tts.getStatusSummary(),
-        });
+        const built = renderPatientSettingsDOM();
         if (meta.fromCaregiverClick) {
-          tabGrid = renderGrid(dom.settingsScanRows, rows, {
-      rowClass: "scan-row--settings",
-      groupLabels: SETTINGS_ROW_GROUPS,
-    });
-          tabScanner?.setRows(rows);
+          tabGrid = built.grid;
+          tabScanner?.setRows(built.rows);
         } else {
-          syncGridCommandLabels(tabGrid, rows);
+          syncPatientSettingsDOM();
           pendingTabRebuild = true;
-          tabScanner?.setRows(rows);
+          tabScanner?.setRows(built.rows);
         }
       }
-      showFeedback(nextOn ? "⚡ অ্যাডাপটিভ গতি চালু হয়েছে।" : "অ্যাডাপটিভ গতি বন্ধ করা হয়েছে।");
+      showFeedback(nextOn ? "অ্যাডাপটিভ গতি চালু হয়েছে।" : "অ্যাডাপটিভ গতি বন্ধ করা হয়েছে।", false, {
+        icon: nextOn ? "zap" : "",
+      });
       return "continue";
     }
 
@@ -2197,12 +2367,13 @@ function handleSelectItem(item, meta) {
     }
 
     case "speak_phrase": {
-      dom.phraseSpeakStatus.textContent = `🔊 "${item.text}"`;
+      dom.phraseSpeakStatus.classList.add("inline-icon-text");
+      setInlineIconLabel(dom.phraseSpeakStatus, "volume", `"${item.text}"`, 14);
       tts.playPhraseAudio(item.audio, item.text).then((res) => {
         if (res && !res.ok) {
           showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
         } else {
-          showFeedback(`🔊 বলা হচ্ছে: "${item.text}"`);
+          showFeedback(`বলা হচ্ছে: "${item.text}"`, false, { icon: "volume" });
         }
       });
       return "continue";
@@ -2242,7 +2413,7 @@ function handleSelectItem(item, meta) {
       } else if (item.cmd === "toggle_auto_speak") {
         updateSettings({ autoSpeakWord: !settings.autoSpeakWord }, opts);
       } else if (item.cmd === "toggle_gemini") {
-        const nextGemini = settings.geminiEnabled === false ? true : false;
+        const nextGemini = !settings.geminiEnabled;
         updateSettings({ geminiEnabled: nextGemini }, opts);
         if (!nextGemini) {
           cancelPendingGemini();
@@ -2261,13 +2432,21 @@ function handleSelectItem(item, meta) {
       } else if (item.cmd === "editor_size_up") {
         updateSettings({ editorFontSize: Math.min(48, settings.editorFontSize + 2) }, opts);
       } else if (item.cmd === "dwell_faster") {
-        const minBound = Number(settings.patientMinDwell) || 800;
-        const nextDwell = Math.max(minBound, settings.dwellMs - 200);
+        const nextDwell = computePatientStepDwell(
+          settings.dwellMs,
+          "faster",
+          settings.patientMinDwell ?? 800,
+          settings.patientMaxDwell ?? 2500
+        );
         logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
         updateSettings({ dwellMs: nextDwell }, opts);
       } else if (item.cmd === "dwell_slower") {
-        const maxBound = Number(settings.patientMaxDwell) || 2500;
-        const nextDwell = Math.min(maxBound, settings.dwellMs + 200);
+        const nextDwell = computePatientStepDwell(
+          settings.dwellMs,
+          "slower",
+          settings.patientMinDwell ?? 800,
+          settings.patientMaxDwell ?? 2500
+        );
         logger.log("dwell_changed", { dwellMs: nextDwell, note: `settings_from=${settings.dwellMs}` });
         updateSettings({ dwellMs: nextDwell }, opts);
       } else if (item.cmd === "cycle_hl_theme") {
@@ -2293,13 +2472,11 @@ function handleSelectItem(item, meta) {
           voiceSummary: tts.getStatusSummary(),
         });
         if (meta.fromCaregiverClick) {
-          tabGrid = renderGrid(dom.settingsScanRows, rows, {
-      rowClass: "scan-row--settings",
-      groupLabels: SETTINGS_ROW_GROUPS,
-    });
-          tabScanner?.setRows(rows);
+          const built = renderPatientSettingsDOM();
+          tabGrid = built.grid;
+          tabScanner?.setRows(built.rows);
         } else {
-          syncGridCommandLabels(tabGrid, rows);
+          syncPatientSettingsDOM();
           pendingTabRebuild = true;
           tabScanner?.setRows(rows);
         }
@@ -2312,7 +2489,7 @@ function handleSelectItem(item, meta) {
       if (!res.ok) {
         showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
       } else {
-        showFeedback("🔊 বাংলা ভয়েস পরীক্ষা চলছে…");
+        showFeedback("বাংলা ভয়েস পরীক্ষা চলছে…", false, { icon: "volume" });
       }
       return "continue";
     }
@@ -2322,7 +2499,7 @@ function handleSelectItem(item, meta) {
       if (dom.switchTestBadge) {
         dom.switchTestBadge.textContent = `সুইচ পরীক্ষা: ${toBnDigits(switchTestCount)} বার ✓`;
       }
-      showFeedback(`✅ সুইচ কাজ করছে! (${toBnDigits(switchTestCount)} বার পরীক্ষিত)`);
+      showFeedback(`সুইচ কাজ করছে! (${toBnDigits(switchTestCount)} বার পরীক্ষিত)`, false, { icon: "check" });
       return "continue";
     }
 
@@ -2494,16 +2671,9 @@ function buildActiveTabView(tabId) {
     preloadFirebase();
     syncSettingsControls();
     populateVoiceSelect();
-    rows = buildSettingsRows({
-      settings,
-      adaptiveEnabled: adaptive.enabled,
-      hasBaseline: Boolean(settings.baseline),
-      voiceSummary: tts.getStatusSummary(),
-    });
-    tabGrid = renderGrid(dom.settingsScanRows, rows, {
-      rowClass: "scan-row--settings",
-      groupLabels: SETTINGS_ROW_GROUPS,
-    });
+    const built = renderPatientSettingsDOM();
+    tabGrid = built.grid;
+    rows = built.rows;
   } else if (tabId === "help") {
     rows = buildHelpRows();
     tabGrid = renderGrid(dom.helpScanRows, rows, { rowClass: "scan-row--recovery" });
@@ -3058,7 +3228,8 @@ dom.statusAdaptive.addEventListener("click", () => {
 function updateFullscreenButton() {
   if (!dom.btnFullscreen) return;
   const isFs = Boolean(document.fullscreenElement);
-  dom.btnFullscreen.textContent = isFs ? "⛶ পূর্ণ স্ক্রিন বন্ধ" : "⛶ পূর্ণ স্ক্রিন";
+  dom.btnFullscreen.classList.add("inline-icon-text");
+  setInlineIconLabel(dom.btnFullscreen, "fullscreen", isFs ? "পূর্ণ স্ক্রিন বন্ধ" : "পূর্ণ স্ক্রিন", 14);
   dom.btnFullscreen.classList.toggle("is-caregiver-on", isFs);
 }
 
@@ -3202,8 +3373,9 @@ async function initApp() {
     openWelcomeGuide();
   }
   if (loadFailed.length > 0) {
-    showFeedback(`⚠ ${loadFailed.join(" ও ")} লোড হয়নি — ইন্টারনেট বা রিফ্রেশ করে আবার চেষ্টা করুন।`, true, {
+    showFeedback(`${loadFailed.join(" ও ")} লোড হয়নি — ইন্টারনেট বা রিফ্রেশ করে আবার চেষ্টা করুন।`, true, {
       durationMs: 6000,
+      icon: "alert",
     });
   }
   updateLogCount();
@@ -3248,12 +3420,12 @@ async function initApp() {
   btnCopy?.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      btnCopy.textContent = "✓ লিংক কপি হয়েছে";
+      setInlineIconLabel(btnCopy, "check", "লিংক কপি হয়েছে", 15);
     } catch {
       btnCopy.textContent = "লিংক কপি করা যায়নি";
     }
     setTimeout(() => {
-      btnCopy.textContent = "🔗 লিংক কপি করুন";
+      setInlineIconLabel(btnCopy, "link", "লিংক কপি করুন", 15);
     }, 2200);
     btnCopy.blur();
   });

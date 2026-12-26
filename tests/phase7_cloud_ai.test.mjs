@@ -13,7 +13,7 @@ import {
   MAX_PERSONAL_BIGRAMS,
 } from "../js/personal_model.js";
 import { suggestLocal, mergeSuggestions } from "../js/predictor.js";
-import { DEFAULT_SETTINGS, sanitizeSettings } from "../js/storage.js";
+import { DEFAULT_SETTINGS, STORAGE_KEY, loadSettings, saveSettings, sanitizeSettings, computePatientStepDwell, GEMINI_CONSENT_VERSION } from "../js/storage.js";
 import { buildSettingsRows } from "../js/layout.js";
 import geminiHandler, {
   sanitizeLastWords,
@@ -194,12 +194,56 @@ await run("Gemini serverless function uses gemini-3.5-flash-lite, thinkingLevel 
   }
 });
 
-await run("Storage defaults Gemini AI to strict opt-in (false), keeps safe speed bounds & Bangla digits", () => {
+await run("Storage defaults Gemini AI to strict opt-in (false), migrates legacy true once, keeps monotonic bounds", () => {
   assert.equal(DEFAULT_SETTINGS.geminiEnabled, false);
+  assert.equal(DEFAULT_SETTINGS.geminiConsentV, GEMINI_CONSENT_VERSION);
   assert.equal(DEFAULT_SETTINGS.patientMinDwell, 800);
   assert.equal(DEFAULT_SETTINGS.patientMaxDwell, 2500);
-  assert.equal(sanitizeSettings({ geminiEnabled: true }).geminiEnabled, true);
+
+  // One-time migration: legacy saved geminiEnabled:true (missing geminiConsentV) resets to false
+  const migrated = sanitizeSettings({ geminiEnabled: true });
+  assert.equal(migrated.geminiEnabled, false);
+  assert.equal(migrated.geminiConsentV, GEMINI_CONSENT_VERSION);
+
+  // Full loadSettings()/saveSettings() localStorage migration round-trip
+  const prevLs = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  try {
+    assert.equal(loadSettings().geminiEnabled, false);
+    mem.set(STORAGE_KEY, JSON.stringify({ geminiEnabled: true, appTheme: "dark" }));
+    const loadedLegacy = loadSettings();
+    assert.equal(loadedLegacy.geminiEnabled, false);
+    assert.equal(loadedLegacy.geminiConsentV, GEMINI_CONSENT_VERSION);
+    assert.equal(loadedLegacy.appTheme, "dark");
+    assert.equal(JSON.parse(mem.get(STORAGE_KEY)).geminiEnabled, false);
+    assert.equal(JSON.parse(mem.get(STORAGE_KEY)).geminiConsentV, GEMINI_CONSENT_VERSION);
+    saveSettings({ ...loadedLegacy, geminiEnabled: true });
+    assert.equal(loadSettings().geminiEnabled, true);
+  } finally {
+    globalThis.localStorage = prevLs;
+  }
+
+  // Subsequent explicit opt-in WITH current geminiConsentV stays true forever
+  const optedIn = sanitizeSettings({ geminiEnabled: true, geminiConsentV: GEMINI_CONSENT_VERSION });
+  assert.equal(optedIn.geminiEnabled, true);
+  assert.equal(optedIn.geminiConsentV, GEMINI_CONSENT_VERSION);
   assert.equal(sanitizeSettings({}).geminiEnabled, false);
+
+  // Monotonic dwell step edge cases (600, 800, 2500, 3000) with bounds [800, 2500]
+  assert.equal(computePatientStepDwell(600, "faster", 800, 2500), 600);
+  assert.equal(computePatientStepDwell(800, "faster", 800, 2500), 800);
+  assert.equal(computePatientStepDwell(1000, "faster", 800, 2500), 800);
+  assert.equal(computePatientStepDwell(2500, "faster", 800, 2500), 2300);
+  assert.equal(computePatientStepDwell(3000, "faster", 800, 2500), 2800);
+  assert.equal(computePatientStepDwell(600, "slower", 800, 2500), 800);
+  assert.equal(computePatientStepDwell(800, "slower", 800, 2500), 1000);
+  assert.equal(computePatientStepDwell(2500, "slower", 800, 2500), 2500);
+  assert.equal(computePatientStepDwell(3000, "slower", 800, 2500), 3000);
 
   const clamped = sanitizeSettings({ patientMinDwell: 1200, patientMaxDwell: 900 });
   assert.ok(clamped.patientMaxDwell >= clamped.patientMinDwell + 200);
@@ -215,7 +259,11 @@ await run("Storage defaults Gemini AI to strict opt-in (false), keeps safe speed
   assert.ok(flat.some((k) => k.cmd === "dwell_slower"));
   assert.ok(flat.some((k) => k.cmd === "kbd_size_up"));
   assert.ok(flat.some((k) => k.cmd === "kbd_size_down"));
-  assert.equal(flat.some((k) => k.cmd === "cycle_app_theme"), false);
+  assert.ok(flat.some((k) => k.cmd === "cycle_app_theme"));
+  assert.ok(flat.some((k) => k.cmd === "cycle_hl_theme"));
+  assert.ok(flat.some((k) => k.cmd === "test_voice"));
+  assert.equal(flat.some((k) => k.cmd === "toggle_write_layout"), false);
+  assert.equal(flat.some((k) => k.cmd === "toggle_gemini"), false);
   for (const cmdName of ["kbd_size_down", "kbd_size_up", "dwell_faster", "dwell_slower"]) {
     const btn = flat.find((k) => k.cmd === cmdName);
     assert.ok(btn, `Missing ${cmdName}`);

@@ -1,11 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0284c7"/>
-      <stop offset="100%" stop-color="#0f766e"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#147F7A"/>
+      <stop offset="100%" stop-color="#073E46"/>
     </linearGradient>
+    <linearGradient id="lit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD06B"/>
+      <stop offset="100%" stop-color="#F5921F"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFC85F" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#FFC85F" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <circle cx="256" cy="256" r="176" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.35)" stroke-width="6"/>
-  <text x="256" y="330" text-anchor="middle" font-family="'Noto Sans Bengali', 'Nirmala UI', sans-serif" font-size="250" font-weight="700" fill="#ffffff">স</text>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Soft ambient glow around dome and active scan dot -->
+  <circle cx="256" cy="342" r="142" fill="url(#halo)"/>
+  <circle cx="182" cy="136" r="56" fill="url(#halo)"/>
+  <!-- Subtle scanning arc track -->
+  <path d="M108 250 A148 148 0 0 1 182 136" fill="none" stroke="#FFF6E6" stroke-width="6" stroke-linecap="round" opacity="0.22"/>
+  <!-- Dome switch & cream base -->
+  <path fill="url(#lit)" d="M138 370C138 310 190 278 256 278S374 310 374 370Z"/>
+  <path d="M168 346C184 314 216 298 256 298" fill="none" stroke="#FFF6E6" stroke-width="9" stroke-linecap="round" opacity="0.38"/>
+  <rect x="108" y="370" width="296" height="42" rx="21" fill="#FFF6E6"/>
+  <!-- Tilted hand pressing the switch -->
+  <g transform="translate(252 298) rotate(33) scale(1.02) translate(-253 -300)">
+    <g fill="#FFF6E6" stroke="#0C5A5E" stroke-width="8">
+      <path d="M232 128L180 172Q164 190 178 206Q193 220 210 205L256 164Z" stroke-linejoin="round"/>
+      <rect x="312" y="130" width="38" height="96" rx="19"/>
+      <rect x="280" y="138" width="40" height="104" rx="20"/>
+      <path d="M224 118Q224 80 264 80H310Q350 80 350 120V166Q350 188 328 188H282V271A29 29 0 0 1 224 271Z"/>
+    </g>
+  </g>
+  <!-- 3 scanning highlight dots arcing overhead -->
+  <circle cx="108" cy="250" r="15" fill="#FFF6E6" opacity="0.38"/>
+  <circle cx="129" cy="186" r="20" fill="#FFF6E6" opacity="0.64"/>
+  <circle cx="182" cy="136" r="28" fill="url(#lit)"/>
 </svg>

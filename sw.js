@@ -8,15 +8,32 @@
  * - /api/*, Firebase CDN, Google Auth/APIs: Always Network-Only (never cached).
  */
 
-const CACHE_NAME = "sahay-app-v2";
+const CACHE_NAME = "sahay-app-v3";
 
 const CORE_PRECACHE = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
   "/assets/icon.svg",
+  "/assets/icon-maskable.svg",
+  "/assets/icon-192.png",
+  "/assets/icon-512.png",
+  "/assets/icon-maskable-192.png",
+  "/assets/icon-maskable-512.png",
   "/css/fonts.css",
   "/css/style.css",
+  "/fonts/baloo-da-2-bengali-400.woff2",
+  "/fonts/baloo-da-2-latin-400.woff2",
+  "/fonts/hind-siliguri-bengali-400.woff2",
+  "/fonts/hind-siliguri-bengali-600.woff2",
+  "/fonts/hind-siliguri-bengali-700.woff2",
+  "/fonts/hind-siliguri-latin-400.woff2",
+  "/fonts/hind-siliguri-latin-600.woff2",
+  "/fonts/hind-siliguri-latin-700.woff2",
+  "/fonts/noto-sans-bengali-bengali-400.woff2",
+  "/fonts/noto-sans-bengali-latin-400.woff2",
+  "/fonts/noto-serif-bengali-bengali-400.woff2",
+  "/fonts/noto-serif-bengali-latin-400.woff2",
   "/data/words_bn.json",
   "/data/bigram_bn.json",
   "/data/phrases.json",
@@ -70,8 +87,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Immutable local fonts & app icon: Cache-First
-  if (url.pathname.endsWith(".woff2") || url.pathname === "/assets/icon.svg") {
+  // Immutable local fonts & app icons: Cache-First
+  if (url.pathname.endsWith(".woff2") || url.pathname.startsWith("/assets/icon")) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;

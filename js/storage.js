@@ -4,6 +4,7 @@
  */
 
 export const STORAGE_KEY = "sahay_settings_v1";
+export const GEMINI_CONSENT_VERSION = 1;
 
 export const FONT_OPTIONS = [
   { id: "Noto Sans Bengali", label: "Noto Sans Bengali", desc: "পরিষ্কার ও সহজপাঠ্য (Default)" },
@@ -61,6 +62,7 @@ export const DEFAULT_SETTINGS = {
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
   autoSpeakWord: false,        // Optional: automatically speak completed words in Write mode
   geminiEnabled: false,        // Strict privacy opt-in: sends last 3 Bangla words online when enabled
+  geminiConsentV: GEMINI_CONSENT_VERSION, // One-time migration flag so legacy true resets once only
   patientMinDwell: 800,        // Safe lower bound for patient switch speed controls
   patientMaxDwell: 2500,       // Safe upper bound for patient switch speed controls
   kbdFont: "Noto Sans Bengali",
@@ -90,7 +92,16 @@ export function loadSettings() {
     const raw = store.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
-    return sanitizeSettings({ ...DEFAULT_SETTINGS, ...parsed });
+    const hasConsent = parsed && Number(parsed.geminiConsentV) === GEMINI_CONSENT_VERSION;
+    const clean = sanitizeSettings({
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      geminiConsentV: hasConsent ? GEMINI_CONSENT_VERSION : 0,
+    });
+    if (!hasConsent) {
+      store.setItem(STORAGE_KEY, JSON.stringify(clean));
+    }
+    return clean;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -139,6 +150,7 @@ export function sanitizeSettings(raw) {
         }
       : null;
 
+  const hasCurrentConsent = Number(raw.geminiConsentV) === GEMINI_CONSENT_VERSION;
   return {
     dwellMs: clamp(raw.dwellMs, 500, 3000, DEFAULT_SETTINGS.dwellMs),
     adaptiveEnabled: Boolean(raw.adaptiveEnabled && baseSel != null),
@@ -150,7 +162,9 @@ export function sanitizeSettings(raw) {
     boardMode: raw.boardMode === "simple" ? "simple" : "full",
     soundFeedback: Boolean(raw.soundFeedback),
     autoSpeakWord: Boolean(raw.autoSpeakWord),
-    geminiEnabled: Boolean(raw.geminiEnabled),
+    // One-time privacy migration: legacy saved geminiEnabled:true (missing geminiConsentV) resets to false
+    geminiEnabled: hasCurrentConsent ? Boolean(raw.geminiEnabled) : false,
+    geminiConsentV: GEMINI_CONSENT_VERSION,
     patientMinDwell: clamp(raw.patientMinDwell, 500, 2000, DEFAULT_SETTINGS.patientMinDwell),
     patientMaxDwell: clamp(
       raw.patientMaxDwell,
@@ -173,5 +187,22 @@ export function sanitizeSettings(raw) {
 export function cycleOption(current, list) {
   const idx = list.indexOf(current);
   return list[(idx + 1) % list.length];
+}
+
+/**
+ * Monotonic patient speed step helper (fixes inversion when current dwell is outside bounds).
+ * - "faster" NEVER increases dwellMs; if already <= minBound, stays at currentMs.
+ * - "slower" NEVER decreases dwellMs; if already >= maxBound, stays at currentMs.
+ */
+export function computePatientStepDwell(currentMs, direction, minBound = 800, maxBound = 2500, step = 200) {
+  const cur = Number(currentMs) || 1000;
+  const lo = Math.min(Number(minBound) || 800, Number(maxBound) || 2500);
+  const hi = Math.max(Number(minBound) || 800, Number(maxBound) || 2500);
+  if (direction === "faster") {
+    if (cur <= lo) return cur;
+    return Math.max(lo, cur - step);
+  }
+  if (cur >= hi) return cur;
+  return Math.min(hi, cur + step);
 }
 

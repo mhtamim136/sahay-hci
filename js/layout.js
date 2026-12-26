@@ -154,25 +154,10 @@ export const PAGE_2_ROWS = [
  * Row 6 on Write: error-recovery, formatting/export (Full) or bedside Quick Call (Simple).
  */
 export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
-  if (boardMode === "simple") {
-    if (page === 2) {
-      return [
-        cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-        cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
-        cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
-        cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
-      ];
-    }
-    return [
-      cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
-    ];
-  }
+  // PDF, Word, Format, and Speed now live cleanly inside ☰ Menu (reduces Write keyboard clutter)
   if (page === 2) {
     return [
       cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
       cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
       cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
       cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
@@ -180,10 +165,6 @@ export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
   }
   return [
     cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-    cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
-    cmd("export_pdf", "PDF", { role: "export", icon: "fileText" }),
-    cmd("export_docx", "Word", { role: "export", icon: "fileText" }),
-    cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
     cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
     cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
   ];
@@ -668,38 +649,68 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
  * Caregiver Mode toggle intentionally stays pointer-only so single-switch users never trap themselves).
  */
 export const SETTINGS_ROW_GROUPS = [
-  "গতি ও অক্ষরের আকার (রোগীর জন্য নিরাপদ)",
-  "শব্দ ও নেভিগেশন",
+  "স্ক্যান গতি",
+  "অক্ষরের আকার",
+  "শব্দ",
+  "চোখের আরাম",
+  "নেভিগেশন",
 ];
 
 /**
- * Minimal, lockout-safe single-switch Settings rows for the patient.
- * Full advanced/theme/layout/AI/account options stay safely in Caregiver Settings tabs.
+ * Patient-facing safe switch-settings rows matching the 4 color-coded cards mockup.
+ * Layout, speed limits, AI opt-in, and login stay strictly inside Caregiver Settings.
  */
 export function buildPatientSettingsRows({ settings }) {
-  const minD = Number(settings.patientMinDwell) || 800;
-  const maxD = Number(settings.patientMaxDwell) || 2500;
-  const slowerMs = Math.min(maxD, settings.dwellMs + 200);
-  const fasterMs = Math.max(minD, settings.dwellMs - 200);
+  const themeNames = {
+    day: "দিনের আলো",
+    cream: "ক্রিম",
+    dark: "ডার্ক স্লেট",
+    contrast: "উচ্চ কনট্রাস্ট",
+  };
+  const hlNames = {
+    amber: "সোনালি",
+    cyan: "নীল",
+    coral: "গোলাপি",
+  };
   return [
+    // Row 0: Scan Speed card
     [
-      cmd("dwell_slower", `ধীর (${toBnDigits(slowerMs)}ms)`, { role: "tool", icon: "clock" }),
-      cmd("dwell_faster", `দ্রুত (${toBnDigits(fasterMs)}ms)`, { role: "tool", icon: "zap" }),
-      cmd("kbd_size_up", `অক্ষর বড় (${toBnDigits(settings.kbdFontSize)}px +)`, { role: "tool", icon: "plus" }),
-      cmd("kbd_size_down", `অক্ষর ছোট (${toBnDigits(settings.kbdFontSize)}px −)`, { role: "tool", icon: "minus" }),
+      cmd("dwell_slower", "− ধীর করুন", { role: "tool" }),
+      cmd("dwell_faster", "+ দ্রুত করুন", { role: "tool" }),
     ],
+    // Row 1: Font Size card
     [
-      cmd(
-        "toggle_sound_feedback",
-        `সুইচ শব্দ: ${settings.soundFeedback ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: Boolean(settings.soundFeedback), icon: "bell" }
-      ),
-      cmd(
-        "toggle_auto_speak",
-        `শব্দ বলবে: ${settings.autoSpeakWord ? "চালু" : "বন্ধ"}`,
-        { role: "tool", active: Boolean(settings.autoSpeakWord), icon: "volume" }
-      ),
-      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "arrowLeft" }),
+      cmd("kbd_size_down", "− ছোট করুন", { role: "tool" }),
+      cmd("kbd_size_up", "+ বড় করুন", { role: "tool" }),
+    ],
+    // Row 2: Sound card
+    [
+      cmd("toggle_sound_feedback", "সুইচ শব্দ", {
+        role: "tool",
+        active: Boolean(settings.soundFeedback),
+        subLabel: settings.soundFeedback ? "চালু" : "বন্ধ",
+      }),
+      cmd("toggle_auto_speak", "শব্দ বলবে", {
+        role: "tool",
+        active: Boolean(settings.autoSpeakWord),
+        subLabel: settings.autoSpeakWord ? "চালু" : "বন্ধ",
+      }),
+      cmd("test_voice", "ভয়েস শুনুন", { role: "tool" }),
+    ],
+    // Row 3: Eye Comfort card
+    [
+      cmd("cycle_app_theme", "রং বদলান", {
+        role: "tool",
+        subLabel: themeNames[settings.appTheme] || "দিনের আলো",
+      }),
+      cmd("cycle_hl_theme", "হাইলাইটের রং", {
+        role: "tool",
+        subLabel: hlNames[settings.highlightTheme] || "সোনালি",
+      }),
+    ],
+    // Row 4: Bottom Navigation bar
+    [
+      cmd("navigate", "লিখুন পাতায় ফিরুন", { target: "write", role: "primary", icon: "arrowLeft" }),
       cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
       cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
     ],
@@ -794,15 +805,12 @@ export function buildWriteRows({
   const allSugs = (suggestions || []).slice(0, 10);
   const useMorePage = allSugs.length > 5 && suggestionPage === 1;
   const pageWords = useMorePage ? allSugs.slice(5, 10) : allSugs.slice(0, 5);
-  // Emergency Call sits at FIXED Row 0, Col 0 (~3.0s at 1000ms dwell, down from 10-13s!)
-  const suggestionRow = [
-    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
-    ...pageWords.map((word) => ({
-      kind: "suggestion",
-      word: nfc(word),
-      display: nfc(word),
-    })),
-  ];
+  // Suggestions come first for fast muscle-memory typing; emergency Call sits at END of Row 0
+  const suggestionRow = pageWords.map((word) => ({
+    kind: "suggestion",
+    word: nfc(word),
+    display: nfc(word),
+  }));
   if (allSugs.length > 5) {
     suggestionRow.push(
       useMorePage
@@ -810,6 +818,7 @@ export function buildWriteRows({
         : cmd("more_words", "আরও শব্দ", { role: "page", icon: "arrowRight" })
     );
   }
+  suggestionRow.push(cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }));
   const isAlpha = writeLayout === "alphabetical";
   const pageRows = isAlpha
     ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)
@@ -837,13 +846,19 @@ export function buildWriteRows({
 export function buildMenuRows() {
   return [
     [
-      cmd("navigate", "লিখুন", { target: "write", role: "nav", icon: "✎" }),
-      cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "💬" }),
-      cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "📝" }),
-      cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "⚙" }),
-      cmd("navigate", "সাহায্য", { target: "help", role: "nav", icon: "❓" }),
-      cmd("close_menu", "ফিরুন", { role: "page", icon: "↩" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      cmd("navigate", "লিখুন", { target: "write", role: "nav", icon: "edit" }),
+      cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "chat" }),
+      cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "fileText" }),
+      cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "settings" }),
+      cmd("navigate", "সাহায্য", { target: "help", role: "nav", icon: "help" }),
+    ],
+    [
+      cmd("export_pdf", "সেভ: PDF", { role: "export", icon: "fileText" }),
+      cmd("export_docx", "সেভ: Word", { role: "export", icon: "fileText" }),
+      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
+      cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
+      cmd("close_menu", "ফিরুন", { role: "page", icon: "arrowLeft" }),
+      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
     ],
   ];
 }

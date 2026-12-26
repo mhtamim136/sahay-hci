@@ -222,18 +222,12 @@ run("export_pdf wraps rich lines and emits valid multi-page PDF 1.4 xref binary"
 });
 
 /* 5. Phase 3 Layout Rows */
-run("Phase 3 layout builders expose Format, PDF, Word, and Adaptive controls", () => {
+run("Phase 3 layout builders expose Format, PDF, Word, and Adaptive controls in Menu", () => {
   const row6 = buildWriteRecoveryRow(1);
-  const cmds = row6.map((k) => k.cmd);
-  assert.deepEqual(cmds, [
-    "undo",
-    "format_menu",
-    "export_pdf",
-    "export_docx",
-    "adaptive_menu",
-    "clear_prompt",
-    "pause",
-  ]);
+  assert.deepEqual(
+    row6.map((k) => k.cmd),
+    ["undo", "clear_prompt", "pause"]
+  );
   const fmt = buildFormatMenuRows({ bold: true, italic: false, underline: true });
   assert.equal(fmt.length, 2);
   assert.match(fmt[0][0].display, /চালু/);

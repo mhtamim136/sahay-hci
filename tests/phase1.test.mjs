@@ -63,7 +63,12 @@ run("Inventory matches Section 6.7 exact counts & NFC normalization", () => {
   assert.equal(w1[6].some((k) => k.cmd === "clear_prompt"), true);
 
   const menu = buildMenuRows();
-  assert.equal(menu[0].length, 7);
+  assert.equal(menu.length, 2);
+  assert.equal(menu[0].length, 5);
+  assert.equal(menu[1].some((k) => k.cmd === "export_pdf"), true);
+  assert.equal(menu[1].some((k) => k.cmd === "export_docx"), true);
+  assert.equal(menu[1].some((k) => k.cmd === "format_menu"), true);
+  assert.equal(menu[1].some((k) => k.cmd === "adaptive_menu"), true);
 
   const confirm = buildClearConfirmRows();
   assert.equal(confirm[0][0].cmd, "cancel_clear");
