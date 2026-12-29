@@ -54,17 +54,19 @@ run("Inventory matches Section 6.7 exact counts & NFC normalization", () => {
   assert.equal(normalizeBangla("\u09A1\u09BC"), "\u09DC");
   assert.equal(normalizeBangla("\u09AF\u09BC"), "\u09DF");
 
-  // Write rows build cleanly: Row 0 suggestions + quick_call, Row 1 reserved Smart Kar [],
-  // Rows 2..5 letter rows, Row 6 unified 10-item action row (clear_prompt lives in more_actions)
+  // Write rows build cleanly (Feature 2): Row 0 Quick Replies, Row 1 Suggestions,
+  // Row 2 reserved Smart Kar [], Rows 3..6 letter rows, Row 7 unified 10-item action row
   const w1 = buildWriteRows({ page: 1, suggestions: [] });
-  assert.equal(w1.length, 7);
-  assert.equal(w1[0].length, 1);
-  assert.equal(w1[0][0].cmd, "quick_call");
+  assert.equal(w1.length, 8);
+  assert.equal(w1[0].length, 5);
+  assert.equal(w1[0][0].display, "হ্যাঁ");
+  assert.equal(w1[0][4].cmd, "quick_call");
   assert.deepEqual(w1[1], []);
-  assert.equal(w1[6].length, 10);
-  assert.equal(w1[6][0].cmd, "space");
-  assert.equal(w1[6].some((k) => k.cmd === "undo"), true);
-  assert.equal(w1[6].some((k) => k.cmd === "more_actions"), true);
+  assert.deepEqual(w1[2], []);
+  assert.equal(w1[7].length, 10);
+  assert.equal(w1[7][0].cmd, "space");
+  assert.equal(w1[7].some((k) => k.cmd === "undo"), true);
+  assert.equal(w1[7].some((k) => k.cmd === "more_actions"), true);
 
   const menuWrite = buildMenuRows("write");
   assert.equal(menuWrite.length, 3);

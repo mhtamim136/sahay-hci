@@ -176,6 +176,7 @@ export function renderGrid(
   rows,
   {
     isWrite = false,
+    hasQuickReplyRow = false,
     isOverlay = false,
     rowClass = "",
     signPreview = null,
@@ -186,13 +187,17 @@ export function renderGrid(
   container.innerHTML = "";
   const rowEls = [];
   const cellEls = [];
+  const sugIdx = hasQuickReplyRow ? 1 : 0;
+  const karIdx = hasQuickReplyRow ? 2 : 1;
 
   rows.forEach((row, rIdx) => {
     const rowEl = document.createElement("div");
     rowEl.className = isOverlay ? "overlay-scan-row" : "scan-row";
     if (rowClass) rowEl.classList.add(rowClass);
 
-    if (isWrite && rIdx === 0) {
+    if (isWrite && hasQuickReplyRow && rIdx === 0) {
+      rowEl.classList.add("scan-row--quick-reply");
+    } else if (isWrite && rIdx === sugIdx) {
       rowEl.classList.add("scan-row--suggestion");
       if (row.length === 0) {
         rowEl.classList.add("scan-row--smart-kar-empty");
@@ -201,7 +206,7 @@ export function renderGrid(
         ph.textContent = "এই অংশের জন্য শব্দ পরামর্শ নেই — বর্ণ বেছে লিখুন";
         rowEl.appendChild(ph);
       }
-    } else if (isWrite && rIdx === 1) {
+    } else if (isWrite && rIdx === karIdx) {
       // Reserved Smart Kar row (zero vertical layout jump!)
       if (row.length === 0) {
         rowEl.classList.add("scan-row--smart-kar", "scan-row--smart-kar-empty");

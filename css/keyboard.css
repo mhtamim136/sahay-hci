@@ -232,6 +232,95 @@
   user-select: none;
 }
 
+/* Feature 2: Big Quick Reply Row (হ্যাঁ | না | পানি | ব্যথা | ডাকুন) */
+.scan-row--quick-reply {
+  background: var(--card);
+  border-color: var(--line);
+}
+
+.scan-row--quick-reply .scan-key {
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.scan-key.scan-key--role-quick_yes {
+  background: #e6f4ec;
+  border-color: #1d7a4c;
+  color: #145333;
+}
+
+.scan-key.scan-key--role-quick_no {
+  background: var(--surface-subtle);
+  border-color: var(--mute);
+  color: var(--ink);
+}
+
+.scan-key.scan-key--role-quick_water {
+  background: #e0f2fe;
+  border-color: #0369a1;
+  color: #0c4a6e;
+}
+
+.scan-key.scan-key--role-quick_pain {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Dark / High Contrast quick replies remain sharp & readable */
+body[data-theme="dark"] .scan-key.scan-key--role-quick_yes {
+  background: #143627;
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+body[data-theme="dark"] .scan-key.scan-key--role-quick_water {
+  background: #0c2f44;
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+body[data-theme="dark"] .scan-key.scan-key--role-quick_pain {
+  background: #3f1d1b;
+  border-color: #f87171;
+  color: #fecaca;
+}
+body[data-theme="contrast"] .scan-key.scan-key--role-quick_yes {
+  background: #052e16;
+  border-color: #4ade80;
+  color: #ffffff;
+}
+body[data-theme="contrast"] .scan-key.scan-key--role-quick_water {
+  background: #082f49;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+body[data-theme="contrast"] .scan-key.scan-key--role-quick_pain {
+  background: #450a0a;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* Single-line compact editor in Patient mode so 8 rows fit 1280x600 without shrinking key fonts! */
+body[data-mode="switch"] .editor-card {
+  min-height: 44px;
+  padding: 4px 14px;
+  gap: 2px;
+}
+
+body[data-mode="switch"] .editor-main-row {
+  min-height: 32px;
+  align-items: center;
+}
+
+body[data-mode="switch"] .editor-surface {
+  min-height: 30px;
+  max-height: 42px;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  line-height: 1.25;
+}
+
 /* Suggestion Row: soft teal tiles */
 .scan-row--suggestion .scan-key--suggestion {
   background: var(--soft);
@@ -464,25 +553,35 @@
 /* Compact Laptop Heights (1280x600, 1366x650) */
 @media (max-height: 690px) and (min-width: 769px) {
   .editor-card {
-    padding: 6px 14px;
-    min-height: 62px;
-    gap: 4px;
+    padding: 3px 14px;
+    min-height: 42px;
+    gap: 2px;
+  }
+  .editor-main-row {
+    min-height: 30px;
+    align-items: center;
   }
   .editor-surface {
-    min-height: 36px;
-    max-height: 78px;
-    font-size: min(var(--editor-size), 34px);
+    min-height: 28px;
+    max-height: 38px;
+    font-size: min(var(--editor-size), 30px);
+    white-space: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
   .scan-rows {
-    gap: 5px;
+    gap: 4px;
   }
   .scan-row {
-    padding: 4px;
-    gap: 5px;
-    border-radius: 14px;
+    padding: 3px;
+    gap: 4px;
+    border-radius: 12px;
+  }
+  .scan-row--quick-reply .scan-key {
+    font-size: clamp(19px, 1.8vw, 26px);
   }
   .scan-row--smart-kar {
-    flex: 1.08 1 0;
+    flex: 1.04 1 0;
   }
   .scan-key {
     border-radius: 11px;
@@ -641,6 +740,17 @@ body[data-mode="caregiver"] .scan-row--smart-kar {
   }
   .smart-kar-placeholder {
     font-size: 12.5px;
+  }
+  .scan-row--quick-reply {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .scan-row--quick-reply .scan-key {
+    font-size: 13px;
+    min-height: 40px;
+    padding: 2px;
+    flex-direction: column;
+    gap: 1px;
   }
   .scan-row--suggestion {
     display: grid;

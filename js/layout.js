@@ -621,7 +621,19 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
 }
 
 /**
- * Always-visible Emergency Phrase Row (Step 4).
+ * Feature 2: Big 1-row quick replies shown at Row 0 on BOTH Write & Phrases.
+ * Keeps emergency ডাকুন at the end so "হ্যাঁ" takes exactly 2 switch presses.
+ */
+export const QUICK_REPLY_ROW = [
+  cmd("quick_reply", "হ্যাঁ", { text: "হ্যাঁ", role: "quick_yes" }),
+  cmd("quick_reply", "না", { text: "না", role: "quick_no" }),
+  cmd("quick_reply", "পানি", { text: "আমি পানি খাবো", role: "quick_water" }),
+  cmd("quick_pain", "ব্যথা", { text: "আমার ব্যথা করছে", role: "quick_pain" }),
+  cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+];
+
+/**
+ * Legacy emergency phrase row kept exported for reference/tests.
  */
 export const EMERGENCY_PHRASES_ROW = [
   cmd("speak_phrase", "শ্বাস নিতে কষ্ট হচ্ছে", { text: "শ্বাস নিতে কষ্ট হচ্ছে", role: "urgent" }),
@@ -690,7 +702,7 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
     cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
   ];
 
-  return [EMERGENCY_PHRASES_ROW, catRow, ...phraseRows, navRow];
+  return [QUICK_REPLY_ROW, catRow, ...phraseRows, navRow];
 }
 
 /**
@@ -850,11 +862,12 @@ export function buildHelpRows() {
 }
 
 /**
- * Build the complete scan matrix for the Write keyboard.
- * Row 0 = Suggestions + (আরও শব্দ / আগের ৫) + ডাকুন (emergency at end)
- * Row 1 = Reserved Smart Kar Row (empty [] when no consonant is active — Scanner skips it cleanly so lower rows NEVER jump!)
- * Rows 2..5 = 4 letter rows (Page 1) or 3 letter/conjunct rows (Page 2)
- * Final row = Unified 10-item Action Row (সব মুছুন ও মেনু live inside আরও কাজ overlay)
+ * Build the complete scan matrix for the Write keyboard (Feature 2):
+ * Row 0 = Quick Replies (হ্যাঁ | না | পানি | ব্যথা | ডাকুন) — 2 presses for "হ্যাঁ"!
+ * Row 1 = Suggestions + (আরও / আগের ৫) — ডাকুন moved to Row 0
+ * Row 2 = Reserved Smart Kar Row (empty [] when no consonant is active — zero jump!)
+ * Rows 3..6 = 4 letter rows (Page 1) or 3 letter/conjunct rows (Page 2)
+ * Final row = Unified 10-item Action Row
  */
 export function buildWriteRows({
   page = 1,
@@ -880,7 +893,6 @@ export function buildWriteRows({
         : cmd("more_words", "আরও", { role: "page" })
     );
   }
-  suggestionRow.push(cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }));
 
   const isAlpha = writeLayout === "alphabetical";
   const charRows = isAlpha
@@ -896,7 +908,7 @@ export function buildWriteRows({
       : [];
 
   const actionRow = buildWriteActionRow(page, boardMode);
-  return [suggestionRow, smartKarRow, ...charRows, actionRow];
+  return [QUICK_REPLY_ROW, suggestionRow, smartKarRow, ...charRows, actionRow];
 }
 
 /**

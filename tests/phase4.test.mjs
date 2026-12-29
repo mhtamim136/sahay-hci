@@ -11,7 +11,7 @@ import {
 import {
   buildPhraseBoardRows,
   buildPainLocationRows,
-  EMERGENCY_PHRASES_ROW,
+  QUICK_REPLY_ROW,
   buildSettingsRows,
   buildHelpRows,
 } from "../js/layout.js";
@@ -72,18 +72,20 @@ run("Caregiver phrase CRUD helpers add, update, and delete cleanly with Bangla n
   );
 });
 
-run("buildPhraseBoardRows keeps Emergency Row visible, categories on Row 1, 2-col phrases, and universal ডাকুন", () => {
+run("buildPhraseBoardRows shows Quick Replies on Row 0, categories on Row 1, 2-col phrases, and universal ডাকুন", () => {
   const raw = JSON.parse(fs.readFileSync(path.join(root, "data", "phrases.json"), "utf-8"));
   const cats = sanitizeCategories(raw.categories);
   const rows = buildPhraseBoardRows(cats, "health");
 
-  // Row 0 = always-visible Emergency Row (শ্বাস নিতে কষ্ট হচ্ছে, ব্যথা করছে, ডাক্তার ডাকুন, ডাকুন)
+  // Row 0 = Quick Reply Row (হ্যাঁ | না | পানি | ব্যথা | ডাকুন)
   assert.deepEqual(
     rows[0].map((k) => k.display),
-    EMERGENCY_PHRASES_ROW.map((k) => k.display)
+    QUICK_REPLY_ROW.map((k) => k.display)
   );
-  assert.equal(rows[0].some((k) => k.display === "শ্বাস নিতে কষ্ট হচ্ছে"), true);
-  assert.equal(rows[0].some((k) => k.cmd === "pain_menu"), true);
+  assert.deepEqual(
+    rows[0].map((k) => k.display),
+    ["হ্যাঁ", "না", "পানি", "ব্যথা", "ডাকুন"]
+  );
   assert.equal(rows[0][rows[0].length - 1].cmd, "quick_call");
 
   // Row 1 = categories

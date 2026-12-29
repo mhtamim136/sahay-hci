@@ -128,6 +128,7 @@ let tabGrid = { rowEls: [], cellEls: [] };
 let writeGrid = { rowEls: [], cellEls: [] };
 let overlayGrid = { rowEls: [], cellEls: [] };
 let feedbackTimer = null;
+let quickFlashTimer = null;
 let flashTimer = null;
 
 let lexicon = { words: [], bigram: {} };
@@ -219,6 +220,7 @@ const dom = {
   feedbackIcon: document.getElementById("feedback-icon"),
   feedbackText: document.getElementById("feedback-text"),
   btnFeedbackUndo: document.getElementById("btn-feedback-undo"),
+  quickReplyFlash: document.getElementById("quick-reply-flash"),
   // Write DOM
   editorOutput: document.getElementById("editor-output"),
   graphemeCount: document.getElementById("grapheme-count"),
@@ -686,8 +688,18 @@ function getWriteStructSignature(preview) {
   return `${writePage}:${writeKarPage}:${karActive}:${postMarkActive}:${base}:${settings.writeLayout}:${settings.boardMode}`;
 }
 
+function showQuickReplyFlash(text, durationMs = 2600) {
+  if (!dom.quickReplyFlash) return;
+  clearTimeout(quickFlashTimer);
+  dom.quickReplyFlash.textContent = text;
+  dom.quickReplyFlash.classList.remove("is-hidden");
+  quickFlashTimer = setTimeout(() => {
+    dom.quickReplyFlash?.classList.add("is-hidden");
+  }, durationMs);
+}
+
 function renderSuggestionRowDOM(suggestions) {
-  const rowEl = writeGrid.rowEls[0];
+  const rowEl = writeGrid.rowEls[1];
   if (!rowEl) return;
   const rows = buildWriteRows({
     page: writePage,
@@ -698,7 +710,7 @@ function renderSuggestionRowDOM(suggestions) {
     signPreview: editor.getSignPreviewState(),
     boardMode: settings.boardMode,
   });
-  const sugRow = rows[0];
+  const sugRow = rows[1];
   rowEl.innerHTML = "";
   rowEl.classList.remove("scan-row--smart-kar-empty", "scan-row-active");
 
@@ -708,19 +720,19 @@ function renderSuggestionRowDOM(suggestions) {
     ph.className = "smart-kar-placeholder";
     ph.textContent = "এই অংশের জন্য শব্দ পরামর্শ নেই";
     rowEl.appendChild(ph);
-    writeGrid.cellEls[0] = [];
+    writeGrid.cellEls[1] = [];
     return;
   }
   const cells = sugRow.map((item, cIdx) => {
     const btn = createKeyButton(item);
     btn.addEventListener("click", () => {
       if (!caregiverMode) return;
-      handleSelectItem(item, { row: 0, col: cIdx, selectionId: null, fromCaregiverClick: true });
+      handleSelectItem(item, { row: 1, col: cIdx, selectionId: null, fromCaregiverClick: true });
     });
     rowEl.appendChild(btn);
     return btn;
   });
-  writeGrid.cellEls[0] = cells;
+  writeGrid.cellEls[1] = cells;
 }
 
 function rebuildWriteKeyboard({ restart = false } = {}) {
@@ -747,6 +759,7 @@ function rebuildWriteKeyboard({ restart = false } = {}) {
   }
   writeGrid = renderGrid(dom.keyboardRows, rows, {
     isWrite: true,
+    hasQuickReplyRow: true,
     signPreview,
     onClick: (item, rIdx, cIdx) => {
       if (!caregiverMode) {
@@ -985,8 +998,8 @@ async function maybeFetchGeminiSuggestions(localList) {
       boardMode: settings.boardMode,
     });
     writeScanner.setRows(nextRows);
-    const scanningRow0 = !writeScanner.paused && !writeScanner.asleep && writeScanner.r === 0;
-    if (scanningRow0) pendingRow0Render = true;
+    const scanningRow1 = !writeScanner.paused && !writeScanner.asleep && writeScanner.r === 1;
+    if (scanningRow1) pendingRow0Render = true;
     else {
       renderSuggestionRowDOM(currentSuggestions);
       pendingRow0Render = false;
@@ -1635,6 +1648,23 @@ function handleSelectItem(item, meta) {
       return "continue";
     }
 
+    case "quick_reply": {
+      const spoken = item.text || item.display || "";
+      if (spoken) {
+        tts.speak(spoken);
+        showQuickReplyFlash(spoken, 2600);
+        showFeedback(`বলা হচ্ছে: "${spoken}"`, false, { icon: "volume", durationMs: 2600 });
+      }
+      return "continue";
+    }
+
+    case "quick_pain": {
+      tts.speak(item.text || "আমার ব্যথা করছে");
+      showQuickReplyFlash("ব্যথা করছে", 1400);
+      openOverlay("pain");
+      return "stop";
+    }
+
     case "quick_call": {
       const hasVoice = tts.getStatusSummary().hasBanglaVoice;
       playAlertChime(hasVoice ? 1 : 3);
@@ -2271,7 +2301,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     if (e.repeat) return;
     const sc = getActiveScanner();
-    const canSync = !(sc && sc.r === 0);
+    const sugRowIdx = currentTab === "write" ? 1 : 0;
+    const canSync = !(sc && sc.r === sugRowIdx);
     if (currentTab === "practice") {
       practiceEditor.backspace();
       practiceKarPage = 0;
