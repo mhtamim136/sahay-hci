@@ -11,11 +11,13 @@
 
 import { normalizeBangla } from "./bangla.js";
 import { BIGRAM_SEP } from "./personal_model.js";
+import { getTimeAwareTopWords } from "./usage.js";
 
 const DEFAULT_STARTERS = ["আমি", "আমার", "আমাকে", "ডাক্তার", "মা"];
 
 /**
  * Return up to k word suggestions matching `prefix` given `prevWord`.
+ * Optional `timeUsage` applies ONLY at sentence start (empty prefix & empty prevWord).
  */
 export function suggestLocal(
   prefix,
@@ -23,7 +25,9 @@ export function suggestLocal(
   words = [],
   bigram = {},
   k = 5,
-  personal = null
+  personal = null,
+  timeUsage = null,
+  nowDate = new Date()
 ) {
   let cleanPrefix = normalizeBangla(prefix).trim();
   let cleanPrev = normalizeBangla(prevWord).trim();
@@ -56,7 +60,17 @@ export function suggestLocal(
 
   // At the very start of an empty message (or new sentence), offer top everyday AAC starters
   if (!cleanPrefix && !cleanPrev) {
-    const starters = DEFAULT_STARTERS.filter((w) => freqMap.has(w));
+    const timeRanked = timeUsage ? getTimeAwareTopWords(timeUsage, { date: nowDate, limit: k }) : [];
+    const starters = [];
+    // Time-aware picks (>= 3 total uses) take priority ONLY at sentence start
+    for (const tw of timeRanked) {
+      if (starters.length >= k) break;
+      if (freqMap.has(tw) && !starters.includes(tw)) starters.push(tw);
+    }
+    for (const dw of DEFAULT_STARTERS) {
+      if (starters.length >= k) break;
+      if (freqMap.has(dw) && !starters.includes(dw)) starters.push(dw);
+    }
     if (hasPersonalWords) {
       const topPersonal = Object.entries(personalWords)
         .sort((a, b) => b[1] - a[1])

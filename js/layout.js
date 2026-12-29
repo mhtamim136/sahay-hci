@@ -702,7 +702,7 @@ export function buildPainLevelRows(partId) {
  * Rows 2..k = 2-column expanding phrase tiles
  * Final row = Write / Menu / Pause / ডাকুন
  */
-export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs") {
+export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs", topPhrases = []) {
   const catRow = categories.map((cat) => ({
     kind: "cmd",
     cmd: "phrase_category",
@@ -734,7 +734,23 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
     cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
   ];
 
-  return [QUICK_REPLY_ROW, catRow, ...phraseRows, navRow];
+  // Feature 4: Optional "এখন বেশি বলেন" row (max 4 phrases, only when >=3 uses); rest stays fixed!
+  const frequentRow =
+    Array.isArray(topPhrases) && topPhrases.length > 0
+      ? topPhrases.slice(0, 4).map((p) => ({
+          kind: "cmd",
+          cmd: "speak_phrase",
+          phraseId: p.id,
+          text: p.text,
+          audio: p.audio || "",
+          display: p.text,
+          role: "time_top",
+        }))
+      : null;
+
+  return frequentRow
+    ? [QUICK_REPLY_ROW, frequentRow, catRow, ...phraseRows, navRow]
+    : [QUICK_REPLY_ROW, catRow, ...phraseRows, navRow];
 }
 
 /**

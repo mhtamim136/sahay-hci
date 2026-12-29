@@ -203,6 +203,7 @@ export function syncCaregiverControls(dom, settings, personalModel) {
   if (dom.setBoardMode) dom.setBoardMode.value = settings.boardMode || "full";
   if (dom.setSoundFeedback) dom.setSoundFeedback.value = settings.soundFeedback ? "true" : "false";
   if (dom.setAutoSpeak) dom.setAutoSpeak.value = settings.autoSpeakWord ? "true" : "false";
+  if (dom.setTimeAware) dom.setTimeAware.value = settings.timeAwareEnabled === false ? "false" : "true";
   if (dom.setGeminiEnabled) dom.setGeminiEnabled.value = settings.geminiEnabled ? "true" : "false";
   if (dom.setKbdFont) dom.setKbdFont.value = settings.kbdFont;
   if (dom.setKbdSize) dom.setKbdSize.value = String(settings.kbdFontSize);

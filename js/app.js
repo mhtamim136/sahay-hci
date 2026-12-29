@@ -74,6 +74,13 @@ import {
   formatFirebaseErrorBn,
 } from "./firebase_sync.js";
 import {
+  loadUsageData,
+  recordUsageWord,
+  recordUsagePhrase,
+  getTimeAwareTopPhrases,
+  clearUsageData,
+} from "./usage.js";
+import {
   buildCleanBodyMapSvgMarkup,
   highlightBodyPart,
   formatPainSentence,
@@ -173,6 +180,8 @@ let lastWriteWordPrev = "";
 
 let telegramCode = loadTelegramCode();
 let painLog = loadPainLog();
+let usageData = loadUsageData();
+let sessionTopPhrases = [];
 let painStep = "part";
 let selectedPainPart = "";
 
@@ -250,6 +259,8 @@ const dom = {
   keyboardRows: document.getElementById("keyboard-rows"),
   // Phrases DOM
   phraseEmergencyRow: document.getElementById("phrase-emergency-row"),
+  phraseFrequentWrap: document.getElementById("phrase-frequent-wrap"),
+  phraseFrequentRow: document.getElementById("phrase-frequent-row"),
   phraseCatCol: document.getElementById("phrase-cat-col"),
   phraseTilesCol: document.getElementById("phrase-tiles-col"),
   phraseNavRow: document.getElementById("phrase-nav-row"),
@@ -296,6 +307,8 @@ const dom = {
   setHlSize: document.getElementById("set-hl-size"),
   setSessionLabel: document.getElementById("set-session-label"),
   setVoice: document.getElementById("set-voice"),
+  setTimeAware: document.getElementById("set-time-aware"),
+  btnClearUsage: document.getElementById("btn-clear-usage"),
   setGeminiEnabled: document.getElementById("set-gemini-enabled"),
   logCount: document.getElementById("log-count"),
   btnExportCsv: document.getElementById("btn-export-csv"),
@@ -810,7 +823,8 @@ function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {
     lexicon.words,
     lexicon.bigram,
     10,
-    personalModel
+    personalModel,
+    settings.timeAwareEnabled ? usageData : null
   );
   const signPreview = editor.getSignPreviewState();
   if (!signPreview.canAttachSign) writeKarPage = 0;
@@ -968,6 +982,7 @@ function learnFinalizedWord(prevWord, nextWord) {
   if (!res.changed) return;
   personalModel = savePersonalModel(res.model);
   pendingNgramDelta = savePendingDelta(mergeNgramModels(pendingNgramDelta, res.delta, "add"));
+  usageData = recordUsageWord(usageData, nextWord);
   lastWriteWordPrev = sanitizeWord(nextWord);
   syncCaregiverControls(dom, settings, personalModel);
   scheduleNgramFlush();
@@ -1377,12 +1392,20 @@ function completePracticeTrial() {
   }
 }
 
-// Phrase Board rebuild helper
+function refreshTopPhrasesSnapshot() {
+  sessionTopPhrases =
+    settings.timeAwareEnabled !== false
+      ? getTimeAwareTopPhrases(usageData, phraseCategories, { limit: 4 })
+      : [];
+}
+
+// Phrase Board rebuild helper (uses snapshot computed on tab open — NEVER shifts mid-scan!)
 function rebuildPhraseBoard() {
   const built = renderPhraseBoardDOM({
     dom,
     categories: phraseCategories,
     activeCatId: activePhraseCatId,
+    topPhrases: sessionTopPhrases,
     caregiverMode,
     onSelectItem: (item, rIdx, cIdx) => {
       if (!caregiverMode) {
@@ -1769,6 +1792,9 @@ function handleSelectItem(item, meta) {
     }
 
     case "speak_phrase": {
+      if (item.phraseId) {
+        usageData = recordUsagePhrase(usageData, item.phraseId);
+      }
       if (dom.phraseSpeakStatus) dom.phraseSpeakStatus.textContent = `"${item.text}"`;
       tts.playPhraseAudio(item.audio || "", item.text).then((res) => {
         if (res && !res.ok) showFeedback(res.message, res.reason === "unavailable" || res.reason === "error");
@@ -2171,6 +2197,7 @@ function closeOverlay({ resumeWrite = true } = {}) {
 function buildActiveTabView(tabId) {
   let rows = [];
   if (tabId === "phrases") {
+    refreshTopPhrasesSnapshot();
     rows = rebuildPhraseBoard();
   } else if (tabId === "settings") {
     preloadFirebase();
@@ -2437,6 +2464,7 @@ bindSettingControl(dom.setWriteLayout, (el) => ({ writeLayout: el.value }));
 bindSettingControl(dom.setBoardMode, (el) => ({ boardMode: el.value }));
 bindSettingControl(dom.setSoundFeedback, (el) => ({ soundFeedback: el.value === "true" }));
 bindSettingControl(dom.setAutoSpeak, (el) => ({ autoSpeakWord: el.value === "true" }));
+bindSettingControl(dom.setTimeAware, (el) => ({ timeAwareEnabled: el.value === "true" }));
 bindSettingControl(dom.setGeminiEnabled, (el) => ({ geminiEnabled: el.value === "true" }));
 bindSettingControl(dom.setKbdFont, (el) => ({ kbdFont: el.value }));
 bindSettingControl(dom.setKbdSize, (el) => ({ kbdFontSize: Number(el.value) }));
@@ -2611,6 +2639,8 @@ async function handleClearMyData() {
 
   personalModel = savePersonalModel(createEmptyModel());
   pendingNgramDelta = savePendingDelta(createEmptyModel());
+  usageData = clearUsageData();
+  sessionTopPhrases = [];
   geminiCache.clear();
   logger.clear();
   updateLogCount();
@@ -2825,6 +2855,15 @@ dom.btnClearPainLog?.addEventListener("click", () => {
   dom.btnClearPainLog.blur();
 });
 
+dom.btnClearUsage?.addEventListener("click", () => {
+  usageData = clearUsageData();
+  sessionTopPhrases = [];
+  if (currentTab === "phrases") rebuildPhraseBoard();
+  refreshSuggestions({ immediateRow0: true, immediateGrid: currentTab === "write" });
+  showFeedback("সময় অনুযায়ী ব্যবহারের হিসাব মুছে ফেলা হয়েছে।");
+  dom.btnClearUsage.blur();
+});
+
 dom.btnClearMyData?.addEventListener("click", () => {
   dom.cgClearConfirm?.classList.remove("is-hidden");
 });
@@ -2874,7 +2913,15 @@ async function initApp() {
   } catch {
     loadFailed.push("ডেটা");
   }
-  currentSuggestions = suggestLocal(editor.getPrefix(), editor.getPrevWord(), lexicon.words, lexicon.bigram, 10, personalModel);
+  currentSuggestions = suggestLocal(
+    editor.getPrefix(),
+    editor.getPrevWord(),
+    lexicon.words,
+    lexicon.bigram,
+    10,
+    personalModel,
+    settings.timeAwareEnabled ? usageData : null
+  );
   let guideSeen = false;
   try { guideSeen = localStorage.getItem("sahay_guide_seen_v1") === "1"; } catch {}
   const showGuide = !guideSeen && !isMobileNoticeVisible();

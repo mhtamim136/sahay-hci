@@ -705,16 +705,38 @@ body[data-theme="dark"] .scan-key.scan-key--role-pain_severe {
 
 .phrase-emergency-row {
   flex: 0 0 clamp(60px, 11dvh, 84px);
-  background: var(--danger-soft);
-  border-color: var(--danger);
+  background: var(--card);
+  border-color: var(--line);
 }
 
-.phrase-emergency-row .scan-key {
-  background: var(--card);
-  border-color: var(--danger);
-  color: var(--ink);
-  font-size: clamp(16px, 1.5vw, 24px);
+.phrase-frequent-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.phrase-frequent-label {
+  font-size: 12.5px;
   font-weight: 700;
+  color: var(--acc);
+  padding-left: 4px;
+}
+
+.phrase-frequent-row {
+  flex: 0 0 clamp(48px, 8.5dvh, 64px);
+  background: var(--soft);
+  border-color: var(--acc);
+}
+
+.phrase-frequent-row .scan-key {
+  background: var(--card);
+  color: var(--ink);
+  font-size: clamp(14px, 1.35vw, 20px);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .phrase-emergency-row .scan-key--role-emergency {

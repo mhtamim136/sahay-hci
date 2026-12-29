@@ -163,6 +163,11 @@
         <div class="phrase-layout">
           <div id="phrase-emergency-row" class="scan-row phrase-emergency-row"></div>
 
+          <div id="phrase-frequent-wrap" class="phrase-frequent-wrap is-hidden">
+            <span class="phrase-frequent-label">এখন বেশি বলেন</span>
+            <div id="phrase-frequent-row" class="scan-row phrase-frequent-row"></div>
+          </div>
+
           <div class="phrase-board-grid">
             <div id="phrase-cat-col" class="phrase-cat-col"></div>
             <div id="phrase-tiles-col" class="phrase-tiles-col"></div>
@@ -546,6 +551,19 @@
                 <div class="cg-row-list">
                   <label class="cg-row">
                     <span class="cg-row-info">
+                      <strong>সময় অনুযায়ী পরামর্শ (শুধু এই ডিভাইসে)</strong>
+                      <small>সকাল, দুপুর, সন্ধ্যা ও রাতের বেশি ব্যবহৃত শব্দ ও ফ্রেজ আগে দেখায় (কমপক্ষে ৩ বার ব্যবহারের পর)</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <select id="set-time-aware" class="cg-select">
+                        <option value="true">চালু (ডিফল্ট)</option>
+                        <option value="false">বন্ধ</option>
+                      </select>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
                       <strong>অনলাইন AI পরামর্শ (Gemini)</strong>
                       <small>ডিফল্ট বন্ধ; চালু করলে শেষ ৩টি বাংলা শব্দ অনলাইনে যায়</small>
                     </span>
@@ -560,6 +578,7 @@
                 <p class="cg-helper-copy">ছোট বাক্যে শেষ ৩টি শব্দ প্রায় পুরো বাক্যও হতে পারে। বন্ধ থাকলেও স্থানীয় ও আপনার শেখা পরামর্শ পুরোপুরি কাজ করবে।</p>
                 <div class="cg-inline-tools">
                   <button id="btn-export-csv" class="btn-utility" type="button">CSV লগ ডাউনলোড (<span id="log-count">০</span>)</button>
+                  <button id="btn-clear-usage" class="btn-utility" type="button" tabindex="-1">সময়-হিসাব মুছুন</button>
                   <button id="btn-fullscreen-settings" class="btn-utility" type="button" tabindex="-1">পূর্ণ স্ক্রিন</button>
                   <button id="btn-clear-my-data" class="btn-utility btn-utility--danger" type="button" tabindex="-1">আমার ডেটা ও হিস্ট্রি মুছুন</button>
                 </div>
