@@ -14,6 +14,7 @@ import {
 } from "../js/personal_model.js";
 import { suggestLocal, mergeSuggestions } from "../js/predictor.js";
 import { DEFAULT_SETTINGS, STORAGE_KEY, loadSettings, saveSettings, sanitizeSettings, computePatientStepDwell, GEMINI_CONSENT_VERSION } from "../js/storage.js";
+import { getEffectiveAuthDomain, PROD_APP_DOMAIN } from "../js/firebase_sync.js";
 import { buildSettingsRows } from "../js/layout.js";
 import geminiHandler, {
   sanitizeLastWords,
@@ -269,6 +270,21 @@ await run("Storage defaults Gemini AI to strict opt-in (false), migrates legacy 
     assert.ok(btn, `Missing ${cmdName}`);
     assert.equal(/\d/.test(btn.display), false, `Found Latin digit in ${cmdName}: ${btn.display}`);
   }
+});
+
+await run("Firebase redirect proxy config (vercel.json), authDomain helper, and sw.js /__/ bypass", () => {
+  assert.equal(getEffectiveAuthDomain("sahay-bangla.vercel.app", false), "sahay-239b4.firebaseapp.com");
+  assert.equal(getEffectiveAuthDomain("127.0.0.1", true), "sahay-239b4.firebaseapp.com");
+  assert.equal(getEffectiveAuthDomain("preview-123.vercel.app", true), "sahay-239b4.firebaseapp.com");
+  assert.equal(getEffectiveAuthDomain(PROD_APP_DOMAIN, true), PROD_APP_DOMAIN);
+
+  const vercel = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf-8"));
+  assert.ok(Array.isArray(vercel.rewrites));
+  assert.equal(vercel.rewrites.some((r) => r.source === "/__/auth/:path*" && r.destination === "https://sahay-239b4.firebaseapp.com/__/auth/:path*"), true);
+  assert.equal(vercel.rewrites.some((r) => r.source === "/__/firebase/:path*" && r.destination === "https://sahay-239b4.firebaseapp.com/__/firebase/:path*"), true);
+
+  const sw = fs.readFileSync(path.join(root, "sw.js"), "utf-8");
+  assert.equal(sw.includes('url.pathname.startsWith("/__/")'), true);
 });
 
 console.log("\nAll Phase 7 (Personal Bigram, Sync, Gemini) tests passed!");
