@@ -22,7 +22,7 @@ export const PROD_APP_DOMAIN = "sahay-bangla.vercel.app";
  * Authorized redirect URIs (otherwise Google returns redirect_uri_mismatch on popup too).
  * `vercel.json` already proxies /__/auth/* and /__/firebase/* transparently.
  */
-export const USE_SAME_ORIGIN_AUTH_DOMAIN = false;
+export const USE_SAME_ORIGIN_AUTH_DOMAIN = true;
 
 export function getEffectiveAuthDomain(
   hostname = typeof window !== "undefined" ? window.location?.hostname || "" : "",
