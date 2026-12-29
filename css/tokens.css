@@ -1,0 +1,122 @@
+/**
+ * Sahay Design Tokens (Single CSS Layer — replaces style.css + v2.css).
+ * Zero !important rules; harmonized across Day, Cream, Dark, and High Contrast.
+ */
+
+:root,
+body[data-theme="day"] {
+  --bg: #eef1f4;
+  --card: #ffffff;
+  --ink: #14202b;
+  --mute: #55636f;
+  --line: #cfd7de;
+  --acc: #0b5c63;
+  --acc-ink: #ffffff;
+  --acc-hover: #08484e;
+  --soft: #e4f0f0;
+  --hover: #e8eef2;
+  --tile: #eef1f4;
+  --scan: #ffc83d;
+  --scan-edge: #8a5200;
+  --scan-ink: #14202b;
+  --tint: #fff1c7;
+  --danger: #a92a22;
+  --danger-hover: #8d221b;
+  --danger-soft: #fdeeed;
+  --ok: #1d7a4c;
+  --ok-ink: #ffffff;
+  --hl-border-width: 2px;
+
+  --kbd-font: 'Noto Sans Bengali', 'Nirmala UI', system-ui, sans-serif;
+  --kbd-size: 40px;
+  --editor-font: 'Noto Sans Bengali', 'Nirmala UI', system-ui, sans-serif;
+  --editor-size: 36px;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --shadow-card: 0 2px 6px rgba(20, 32, 43, 0.05);
+  --shadow-scan: 0 0 0 5px var(--scan), 0 12px 26px rgba(20, 32, 43, 0.16);
+  --shadow-pop: 0 18px 46px rgba(20, 32, 43, 0.24);
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* Highlight color choices (keeps >= 3:1 edge contrast in every theme) */
+body[data-hl="amber"] {
+  --scan: #ffc83d;
+  --scan-edge: #8a5200;
+  --scan-ink: #14202b;
+  --tint: #fff1c7;
+}
+
+body[data-hl="cyan"] {
+  --scan: #59d6f0;
+  --scan-edge: #075985;
+  --scan-ink: #082f49;
+  --tint: #dff6fc;
+}
+
+body[data-hl="coral"] {
+  --scan: #ff9e80;
+  --scan-edge: #881337;
+  --scan-ink: #2b0a0d;
+  --tint: #ffe9e1;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button,
+input,
+select {
+  transition:
+    background-color 180ms var(--ease),
+    color 180ms var(--ease),
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease),
+    transform 160ms var(--ease);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.sahay-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+.inline-icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}

@@ -66,9 +66,9 @@ export const DEFAULT_SETTINGS = {
   patientMinDwell: 800,        // Safe lower bound for patient switch speed controls
   patientMaxDwell: 2500,       // Safe upper bound for patient switch speed controls
   kbdFont: "Noto Sans Bengali",
-  kbdFontSize: 28,
+  kbdFontSize: 40,
   editorFont: "Noto Sans Bengali",
-  editorFontSize: 28,
+  editorFontSize: 36,
   highlightTheme: "amber",
   highlightSize: "thick",      // "normal" | "thick" | "extra"
   voiceURI: "",

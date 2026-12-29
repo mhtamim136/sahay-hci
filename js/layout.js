@@ -153,23 +153,36 @@ export const PAGE_2_ROWS = [
 /**
  * Row 6 on Write: error-recovery, formatting/export (Full) or bedside Quick Call (Simple).
  */
-export function buildWriteRecoveryRow(page = 1, boardMode = "full") {
-  // PDF, Word, Format, and Speed now live cleanly inside ☰ Menu (reduces Write keyboard clutter)
-  if (page === 2) {
-    return [
-      cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
-      cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
-    ];
-  }
+/**
+ * Unified 10-item Write action row (Step 2.6).
+ * "সব মুছুন" and "মেনু" live cleanly inside "আরও কাজ" (more_actions overlay) with confirmation.
+ */
+export function buildWriteActionRow(page = 1) {
   return [
-    cmd("undo", "বাতিল", { role: "undo", icon: "undo" }),
-    cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
-    cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
+    cmd("space", "ফাঁকা দিন", { role: "action" }),
+    key("।", "।", "punct"),
+    key("?", "?", "punct"),
+    cmd("speak", "বলুন", { role: "speak" }),
+    cmd("backspace", "মুছুন", { role: "action" }),
+    cmd("undo", "বাতিল", { role: "undo" }),
+    page === 2
+      ? cmd("page1", "ফিরুন", { role: "page" })
+      : cmd("page2", "আরও বর্ণ", { role: "page" }),
+    cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav" }),
+    cmd("pause", "বিরতি", { role: "nav" }),
+    cmd("more_actions", "আরও কাজ", { role: "nav" }),
   ];
 }
 
+export function buildWriteRecoveryRow(page = 1, _boardMode = "full") {
+  // Exported for backwards compatibility with callers/tests referencing the bottom action row
+  return buildWriteActionRow(page);
+}
+
+/**
+ * 2-page Smart Kar Row definitions so every sign, fola, hasanta & post-mark fits comfortably
+ * without shrinking tiles (Step 2.3 & 2.4).
+ */
 const SMART_KAR_DEFS_P1 = [
   { out: "\u09BE", type: "sign" },
   { out: "\u09BF", type: "sign" },
@@ -179,28 +192,24 @@ const SMART_KAR_DEFS_P1 = [
   { out: "\u09CB", type: "sign" },
   { out: "\u09CD\u09AF", type: "fola", hint: "য-ফলা" },
   { out: "\u09CD\u09B0", type: "fola", hint: "র-ফলা" },
-  { out: "\u09CD\u09AC", type: "fola", hint: "ব-ফলা" },
   { out: "\u09CD", type: "hasanta", hint: "যুক্ত" },
-  { out: "\u0982", type: "post_mark" },
 ];
 
 const SMART_KAR_DEFS_P2 = [
+  { out: "\u09CD\u09AC", type: "fola", hint: "ব-ফলা" },
   { out: "\u09C2", type: "sign" },
   { out: "\u09C3", type: "sign" },
   { out: "\u09C8", type: "sign" },
   { out: "\u09CC", type: "sign" },
-  { out: "\u09CD\u09AF", type: "fola", hint: "য-ফলা" },
-  { out: "\u09CD\u09B0", type: "fola", hint: "র-ফলা" },
-  { out: "\u09CD\u09AC", type: "fola", hint: "ব-ফলা" },
-  { out: "\u09CD", type: "hasanta", hint: "যুক্ত" },
+  { out: "\u0982", type: "post_mark" },
   { out: "\u0983", type: "post_mark" },
   { out: "\u0981", type: "chandrabindu" },
 ];
 
-export function buildSmartKarRow(signBase, page = 1) {
+export function buildSmartKarRow(signBase, karPage = 0) {
   if (!signBase) return [];
-  const defs = page === 2 ? SMART_KAR_DEFS_P2 : SMART_KAR_DEFS_P1;
-  return defs.map((d) => ({
+  const defs = karPage === 1 ? SMART_KAR_DEFS_P2 : SMART_KAR_DEFS_P1;
+  const tiles = defs.map((d) => ({
     kind: "char",
     output: nfc(d.out),
     display: nfc(signBase + d.out),
@@ -208,6 +217,10 @@ export function buildSmartKarRow(signBase, page = 1) {
     hint: d.hint || "",
     isSmartKar: true,
   }));
+  if (karPage === 1) {
+    return [cmd("kar_prev", "← আগে", { role: "kar_more", isSmartKar: true }), ...tiles];
+  }
+  return [...tiles, cmd("kar_more", "আরও কার", { role: "kar_more", isSmartKar: true })];
 }
 
 export function buildPostMarkRow(signBase) {
@@ -501,12 +514,13 @@ export const PAGE_2_ALPHA_ROWS = [
 ];
 
 /**
- * Practice screen keyboard matrix supporting A (plain_alpha), B (frequency_only),
- * and C (frequency_prediction) — aligned 1:1 with the Smart Write layout & Smart Kar Row
- * so patient muscle memory transfers seamlessly between Write and Practice.
+ * Practice screen keyboard matrix aligned 1:1 with the Write keyboard (Step 5).
+ * Always reserves Row 1 for Smart Kar (empty array [] skipped by Scanner — zero jump!).
+ * Emergency ডাকুন sits at END of the bottom row; single non-red "নতুন করে".
  */
 export function buildPracticeRows({
   page = 1,
+  karPage = 0,
   suggestions = [],
   layoutMode = "frequency_prediction",
   signPreview = null,
@@ -521,33 +535,33 @@ export function buildPracticeRows({
       }))
     : [];
   const pageRows = isAlpha
-    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)
-    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE : WRITE_FREQ_PAGE_1);
+    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE.slice(0, 3) : WRITE_ALPHA_PAGE_1.slice(0, 4))
+    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE.slice(0, 3) : WRITE_FREQ_PAGE_1.slice(0, 4));
 
   const canKar = Boolean(signPreview?.canAttachSign && signPreview?.signBase);
   const canPostMark = Boolean(!canKar && signPreview?.canAttachMark && signPreview?.signBase);
-  const smartKarRows = canKar ? [buildSmartKarRow(signPreview.signBase, page)] : [];
+  const smartKarRow = canKar
+    ? buildSmartKarRow(signPreview.signBase, karPage)
+    : canPostMark
+      ? buildPostMarkRow(signPreview.signBase)
+      : [];
 
-  let bodyRows = pageRows;
-  if (page === 2 && canPostMark) {
-    const markItems = buildPostMarkRow(signPreview.signBase);
-    bodyRows = [pageRows[0], pageRows[1], [...pageRows[2], ...markItems], pageRows[3]];
-  }
-
-  const practiceRow6 = [
-    cmd("practice_undo", "বাতিল", { role: "undo", icon: "↶" }),
-    cmd("practice_reset", "নতুন করে", { role: "danger", icon: "↺" }),
-    cmd("practice_complete", "সম্পন্ন", { role: "speak", icon: "✓" }),
-    cmd("practice_next_sentence", "পরের বাক্য", { role: "action", icon: "⏭" }),
-    cmd("practice_cycle_mode", `মোড: ${layoutMode === "plain_alpha" ? "ক বর্ণানুক্রমিক" : layoutMode === "frequency_only" ? "খ স্মার্ট" : "গ +পরামর্শ"}`, {
-      role: "format",
-    }),
-    cmd("navigate", "ফিরুন", { target: "write", role: "page", icon: "↩" }),
-    ...(page === 2 ? [cmd("menu", "মেনু", { role: "nav", icon: "☰" })] : []),
-    cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+  const practiceActionRow = [
+    cmd("space", "ফাঁকা দিন", { role: "action" }),
+    key("।", "।", "punct"),
+    key("?", "?", "punct"),
+    cmd("backspace", "মুছুন", { role: "action" }),
+    cmd("practice_undo", "বাতিল", { role: "undo" }),
+    cmd("practice_reset", "নতুন করে", { role: "action" }),
+    page === 2
+      ? cmd("page1", "ফিরুন", { role: "page" })
+      : cmd("page2", "আরও বর্ণ", { role: "page" }),
+    cmd("practice_next_sentence", "পরের বাক্য", { role: "action" }),
+    cmd("pause", "বিরতি", { role: "nav" }),
+    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
   ];
 
-  return [suggestionRow, ...smartKarRows, ...bodyRows, practiceRow6];
+  return [suggestionRow, smartKarRow, ...pageRows, practiceActionRow];
 }
 
 /**
@@ -607,8 +621,42 @@ export function buildAdaptiveMenuRows({ hasBaseline = false, enabled = false, ca
 }
 
 /**
- * Phrase Board scan rows (Figure 4 layout: Row 0 = categories, Rows 1..k = 2-column phrase tiles,
- * final row = Back / Menu / Pause).
+ * Always-visible Emergency Phrase Row (Step 4).
+ */
+export const EMERGENCY_PHRASES_ROW = [
+  cmd("speak_phrase", "শ্বাস নিতে কষ্ট হচ্ছে", { text: "শ্বাস নিতে কষ্ট হচ্ছে", role: "urgent" }),
+  cmd("pain_menu", "ব্যথা করছে", { role: "urgent", icon: "heartPulse" }),
+  cmd("speak_phrase", "ডাক্তার ডাকুন", { text: "ডাক্তার ডাকুন", role: "urgent" }),
+  cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+];
+
+/**
+ * Pain Location picker overlay rows (Step 4).
+ */
+export function buildPainLocationRows() {
+  const parts = [
+    { label: "মাথা", text: "আমার মাথায় ব্যথা করছে" },
+    { label: "বুক", text: "আমার বুকে ব্যথা করছে" },
+    { label: "পেট", text: "আমার পেটে ব্যথা করছে" },
+    { label: "পিঠ", text: "আমার পিঠে ব্যথা করছে" },
+    { label: "হাত", text: "আমার হাতে ব্যথা করছে" },
+    { label: "পা", text: "আমার পায়ে ব্যথা করছে" },
+  ];
+  return [
+    parts.map((p) => cmd("speak_pain_part", p.label, { text: p.text, role: "phrase" })),
+    [
+      cmd("close_overlay", "ফিরে যান", { role: "page", icon: "arrowLeft" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+    ],
+  ];
+}
+
+/**
+ * Phrase Board scan rows (Step 4):
+ * Row 0 = Always-visible Emergency Row (incl. শ্বাস নিতে কষ্ট হচ্ছে, ব্যথা করছে, ডাক্তার ডাকুন, ডাকুন)
+ * Row 1 = Categories
+ * Rows 2..k = 2-column expanding phrase tiles
+ * Final row = Write / Menu / Pause / ডাকুন
  */
 export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs") {
   const catRow = categories.map((cat) => ({
@@ -636,83 +684,94 @@ export function buildPhraseBoardRows(categories = [], activeCategoryId = "needs"
   }
 
   const navRow = [
-    cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
-    cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
-    cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+    cmd("navigate", "লিখতে ফিরে যাই", { target: "write", role: "primary", icon: "edit" }),
+    cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
+    cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
+    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
   ];
 
-  return [catRow, ...phraseRows, navRow];
+  return [EMERGENCY_PHRASES_ROW, catRow, ...phraseRows, navRow];
 }
 
 /**
- * Settings page scan rows (every setting controllable with single switch;
- * Caregiver Mode toggle intentionally stays pointer-only so single-switch users never trap themselves).
+ * Settings page scan rows (Step 3 — 4 full-width single-color rows + bottom nav w/ ডাকুন).
  */
 export const SETTINGS_ROW_GROUPS = [
-  "স্ক্যান গতি",
+  "আলোর গতি",
   "অক্ষরের আকার",
   "শব্দ",
-  "চোখের আরাম",
+  "দেখতে আরাম",
   "নেভিগেশন",
 ];
 
 /**
- * Patient-facing safe switch-settings rows matching the 4 color-coded cards mockup.
+ * Patient-facing safe switch-settings rows matching sahay-redesign.html.
  * Layout, speed limits, AI opt-in, and login stay strictly inside Caregiver Settings.
  */
 export function buildPatientSettingsRows({ settings }) {
   const themeNames = {
-    day: "দিনের আলো",
+    day: "দিন",
     cream: "ক্রিম",
-    dark: "ডার্ক স্লেট",
-    contrast: "উচ্চ কনট্রাস্ট",
+    dark: "রাত",
+    contrast: "কনট্রাস্ট",
   };
   const hlNames = {
-    amber: "সোনালি",
+    amber: "হলুদ",
     cyan: "নীল",
-    coral: "গোলাপি",
+    coral: "কমলা",
   };
+  const minD = Number(settings.patientMinDwell) || 800;
+  const maxD = Number(settings.patientMaxDwell) || 2500;
   return [
-    // Row 0: Scan Speed card
+    // Row 0: আলোর গতি
     [
-      cmd("dwell_slower", "− ধীর করুন", { role: "tool" }),
-      cmd("dwell_faster", "+ দ্রুত করুন", { role: "tool" }),
+      cmd("dwell_slower", "ধীরে", { role: "tool", isLimit: settings.dwellMs >= maxD }),
+      cmd("dwell_faster", "তাড়াতাড়ি", { role: "tool", isLimit: settings.dwellMs <= minD }),
     ],
-    // Row 1: Font Size card
+    // Row 1: অক্ষরের আকার (updates BOTH keyboard & editor font sizes together!)
     [
-      cmd("kbd_size_down", "− ছোট করুন", { role: "tool" }),
-      cmd("kbd_size_up", "+ বড় করুন", { role: "tool" }),
+      cmd("kbd_size_down", "ছোট", { role: "tool", isLimit: settings.kbdFontSize <= 18 }),
+      cmd("kbd_size_up", "বড়", { role: "tool", isLimit: settings.kbdFontSize >= 44 }),
     ],
-    // Row 2: Sound card
+    // Row 2: শব্দ (pill toggle switches)
     [
-      cmd("toggle_sound_feedback", "সুইচ শব্দ", {
+      cmd("toggle_sound_feedback", "বিপ শব্দ", {
         role: "tool",
+        isToggle: true,
         active: Boolean(settings.soundFeedback),
         subLabel: settings.soundFeedback ? "চালু" : "বন্ধ",
       }),
-      cmd("toggle_auto_speak", "শব্দ বলবে", {
+      cmd("toggle_auto_speak", "পড়ে শোনাবে", {
         role: "tool",
+        isToggle: true,
         active: Boolean(settings.autoSpeakWord),
         subLabel: settings.autoSpeakWord ? "চালু" : "বন্ধ",
       }),
-      cmd("test_voice", "ভয়েস শুনুন", { role: "tool" }),
+      cmd("test_voice", "পরীক্ষা করুন", { role: "tool" }),
     ],
-    // Row 3: Eye Comfort card
+    // Row 3: দেখতে আরাম
     [
-      cmd("cycle_app_theme", "রং বদলান", {
+      cmd("cycle_app_theme", "পর্দা", {
         role: "tool",
-        subLabel: themeNames[settings.appTheme] || "দিনের আলো",
+        subLabel: themeNames[settings.appTheme] || "দিন",
       }),
-      cmd("cycle_hl_theme", "হাইলাইটের রং", {
+      cmd("cycle_hl_theme", "আলোর রং", {
         role: "tool",
-        subLabel: hlNames[settings.highlightTheme] || "সোনালি",
+        colorDot:
+          settings.highlightTheme === "cyan"
+            ? "#59d6f0"
+            : settings.highlightTheme === "coral"
+              ? "#ff9e80"
+              : "#ffc83d",
+        subLabel: hlNames[settings.highlightTheme] || "হলুদ",
       }),
     ],
-    // Row 4: Bottom Navigation bar
+    // Row 4: Bottom Navigation bar (includes ডাকুন!)
     [
-      cmd("navigate", "লিখুন পাতায় ফিরুন", { target: "write", role: "primary", icon: "arrowLeft" }),
-      cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
+      cmd("navigate", "লিখতে ফিরে যাই", { target: "write", role: "primary", icon: "edit" }),
+      cmd("menu", "মেনু", { role: "nav" }),
+      cmd("pause", "বিরতি", { role: "nav" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
     ],
   ];
 }
@@ -782,20 +841,24 @@ export function buildSettingsRows(ctx) {
 export function buildHelpRows() {
   return [
     [
-      cmd("navigate", "ফিরুন (লিখুন)", { target: "write", role: "page", icon: "↩" }),
-      cmd("menu", "মেনু", { role: "nav", icon: "☰" }),
-      cmd("pause", "বিরতি", { role: "nav", icon: "⏸" }),
+      cmd("navigate", "লিখতে ফিরে যাই", { target: "write", role: "primary", icon: "edit" }),
+      cmd("menu", "মেনু", { role: "nav" }),
+      cmd("pause", "বিরতি", { role: "nav" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
     ],
   ];
 }
 
 /**
  * Build the complete scan matrix for the Write keyboard.
- * Supports both Frequency layout (default) and Alphabetical (ক, খ, গ) layout.
- * Row 0 is the suggestion bar (empty array when no suggestions — Scanner skips empty rows).
+ * Row 0 = Suggestions + (আরও শব্দ / আগের ৫) + ডাকুন (emergency at end)
+ * Row 1 = Reserved Smart Kar Row (empty [] when no consonant is active — Scanner skips it cleanly so lower rows NEVER jump!)
+ * Rows 2..5 = 4 letter rows (Page 1) or 3 letter/conjunct rows (Page 2)
+ * Final row = Unified 10-item Action Row (সব মুছুন ও মেনু live inside আরও কাজ overlay)
  */
 export function buildWriteRows({
   page = 1,
+  karPage = 0,
   suggestions = [],
   suggestionPage = 0,
   writeLayout = "frequency",
@@ -805,7 +868,6 @@ export function buildWriteRows({
   const allSugs = (suggestions || []).slice(0, 10);
   const useMorePage = allSugs.length > 5 && suggestionPage === 1;
   const pageWords = useMorePage ? allSugs.slice(5, 10) : allSugs.slice(0, 5);
-  // Suggestions come first for fast muscle-memory typing; emergency Call sits at END of Row 0
   const suggestionRow = pageWords.map((word) => ({
     kind: "suggestion",
     word: nfc(word),
@@ -814,42 +876,59 @@ export function buildWriteRows({
   if (allSugs.length > 5) {
     suggestionRow.push(
       useMorePage
-        ? cmd("more_words", "আগের ৫", { role: "page", icon: "arrowLeft" })
-        : cmd("more_words", "আরও শব্দ", { role: "page", icon: "arrowRight" })
+        ? cmd("more_words", "আগের ৫", { role: "page" })
+        : cmd("more_words", "আরও", { role: "page" })
     );
   }
   suggestionRow.push(cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }));
+
   const isAlpha = writeLayout === "alphabetical";
-  const pageRows = isAlpha
-    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE : WRITE_ALPHA_PAGE_1)
-    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE : WRITE_FREQ_PAGE_1);
+  const charRows = isAlpha
+    ? (page === 2 ? WRITE_ALPHA_PAGE_2_BASE.slice(0, 3) : WRITE_ALPHA_PAGE_1.slice(0, 4))
+    : (page === 2 ? WRITE_FREQ_PAGE_2_BASE.slice(0, 3) : WRITE_FREQ_PAGE_1.slice(0, 4));
 
   const canKar = Boolean(signPreview?.canAttachSign && signPreview?.signBase);
   const canPostMark = Boolean(!canKar && signPreview?.canAttachMark && signPreview?.signBase);
+  const smartKarRow = canKar
+    ? buildSmartKarRow(signPreview.signBase, karPage)
+    : canPostMark
+      ? buildPostMarkRow(signPreview.signBase)
+      : [];
 
-  const smartKarRows = canKar ? [buildSmartKarRow(signPreview.signBase, page)] : [];
-  let bodyRows = pageRows;
-  if (page === 2 && canPostMark) {
-    // Attach contextual ং ঃ ঁ cleanly to Row 3 (conjuncts row) on Page 2 without showing dead dots
-    const markItems = buildPostMarkRow(signPreview.signBase);
-    bodyRows = [pageRows[0], pageRows[1], [...pageRows[2], ...markItems], pageRows[3]];
-  }
-  const recoveryRow = buildWriteRecoveryRow(page, boardMode);
-  return [suggestionRow, ...smartKarRows, ...bodyRows, recoveryRow];
+  const actionRow = buildWriteActionRow(page, boardMode);
+  return [suggestionRow, smartKarRow, ...charRows, actionRow];
 }
 
 /**
- * Global Menu overlay scan rows (Figure 3 bottom strip).
- * In Phase 1, Write/Back/Pause are active; future tabs clearly show their phase status
- * or open placeholder views cleanly.
+ * "আরও কাজ" (More Actions) overlay opened from Write's action row (Step 2.6).
+ */
+export function buildMoreActionsRows() {
+  return [
+    [
+      cmd("clear_prompt", "সব মুছুন", { role: "danger", icon: "trash" }),
+      cmd("menu", "মেনু", { role: "nav", icon: "menu" }),
+      cmd("export_pdf", "সেভ: PDF", { role: "export", icon: "fileText" }),
+      cmd("export_docx", "সেভ: Word", { role: "export", icon: "fileText" }),
+    ],
+    [
+      cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
+      cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
+      cmd("close_overlay", "ফিরে যান", { role: "page", icon: "arrowLeft" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+    ],
+  ];
+}
+
+/**
+ * Global Menu overlay scan rows (Step 1.1: includes ডাকুন at end!).
  */
 export function buildMenuRows() {
   return [
     [
       cmd("navigate", "লিখুন", { target: "write", role: "nav", icon: "edit" }),
       cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "chat" }),
-      cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "fileText" }),
-      cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "settings" }),
+      cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "target" }),
+      cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "sliders" }),
       cmd("navigate", "সাহায্য", { target: "help", role: "nav", icon: "help" }),
     ],
     [
@@ -859,6 +938,7 @@ export function buildMenuRows() {
       cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
       cmd("close_menu", "ফিরুন", { role: "page", icon: "arrowLeft" }),
       cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
     ],
   ];
 }

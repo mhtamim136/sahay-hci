@@ -352,9 +352,10 @@ export function predictSmartWriteKlmSentence({
     return out;
   };
 
-  const getRows = (page, sugs) =>
+  const getRows = (page, sugs, karPage = 0) =>
     buildWriteRows({
       page,
+      karPage,
       suggestions: sugs,
       writeLayout,
       signPreview: ed.getSignPreviewState(),
@@ -365,16 +366,29 @@ export function predictSmartWriteKlmSentence({
     const sugs = usePrediction
       ? suggestLocal(ed.getPrefix(), ed.getPrevWord(), words, bigram, 5)
       : [];
-    let rows = getRows(currentPage, sugs);
+    let rows = getRows(currentPage, sugs, 0);
     let pos = findInRows(rows, pred);
     if (!pos) {
+      // Check Smart Kar Page 2 (আরও কার) if available before switching letter page
+      const karMore = findInRows(rows, (k) => k.kind === "cmd" && k.cmd === "kar_more");
+      if (karMore) {
+        const karRowsP2 = getRows(currentPage, sugs, 1);
+        const posP2 = findInRows(karRowsP2, pred);
+        if (posP2) {
+          totalMs += klmSelectionMs(karMore.activeRow, karMore.col, dwellMs, pressMs);
+          totalSelections += 1;
+          totalMs += klmSelectionMs(posP2.activeRow, posP2.col, dwellMs, pressMs);
+          totalSelections += 1;
+          return posP2.item;
+        }
+      }
       const targetCmd = currentPage === 1 ? "page2" : "page1";
       const sw = findInRows(rows, (k) => k.kind === "cmd" && k.cmd === targetCmd);
       if (!sw) return null;
       totalMs += klmSelectionMs(sw.activeRow, sw.col, dwellMs, pressMs);
       totalSelections += 1;
       currentPage = currentPage === 1 ? 2 : 1;
-      rows = getRows(currentPage, sugs);
+      rows = getRows(currentPage, sugs, 0);
       pos = findInRows(rows, pred);
     }
     if (!pos) return null;

@@ -10,6 +10,8 @@ import {
 } from "../js/phrases.js";
 import {
   buildPhraseBoardRows,
+  buildPainLocationRows,
+  EMERGENCY_PHRASES_ROW,
   buildSettingsRows,
   buildHelpRows,
 } from "../js/layout.js";
@@ -70,23 +72,44 @@ run("Caregiver phrase CRUD helpers add, update, and delete cleanly with Bangla n
   );
 });
 
-run("buildPhraseBoardRows matches Figure 4 (Row 0 categories, 2-col phrase rows, global Back/Menu/Pause)", () => {
+run("buildPhraseBoardRows keeps Emergency Row visible, categories on Row 1, 2-col phrases, and universal ডাকুন", () => {
   const raw = JSON.parse(fs.readFileSync(path.join(root, "data", "phrases.json"), "utf-8"));
   const cats = sanitizeCategories(raw.categories);
   const rows = buildPhraseBoardRows(cats, "health");
 
-  assert.equal(rows[0].length, 4);
-  assert.equal(rows[0][1].role, "selected_cat");
-  assert.equal(rows[0][1].display, "স্বাস্থ্য");
+  // Row 0 = always-visible Emergency Row (শ্বাস নিতে কষ্ট হচ্ছে, ব্যথা করছে, ডাক্তার ডাকুন, ডাকুন)
+  assert.deepEqual(
+    rows[0].map((k) => k.display),
+    EMERGENCY_PHRASES_ROW.map((k) => k.display)
+  );
+  assert.equal(rows[0].some((k) => k.display === "শ্বাস নিতে কষ্ট হচ্ছে"), true);
+  assert.equal(rows[0].some((k) => k.cmd === "pain_menu"), true);
+  assert.equal(rows[0][rows[0].length - 1].cmd, "quick_call");
+
+  // Row 1 = categories
+  assert.equal(rows[1].length, 4);
+  assert.equal(rows[1][1].role, "selected_cat");
+  assert.equal(rows[1][1].display, "স্বাস্থ্য");
   // 6 health phrases -> 3 rows of 2
-  assert.equal(rows[1].length, 2);
-  assert.equal(rows[1][0].display, "ডাক্তার ডাকুন");
-  assert.equal(rows[3].length, 2);
-  // Last row = Back, Menu, Pause
+  assert.equal(rows[2].length, 2);
+  assert.equal(rows[2][0].display, "ডাক্তার ডাকুন");
+  assert.equal(rows[4].length, 2);
+  // Last row = Write, Menu, Pause, Quick Call
   const nav = rows[rows.length - 1];
   assert.deepEqual(
     nav.map((k) => k.cmd),
-    ["navigate", "menu", "pause"]
+    ["navigate", "menu", "pause", "quick_call"]
+  );
+
+  // Pain location picker exposes 6 body parts + back + quick_call
+  const painRows = buildPainLocationRows();
+  assert.deepEqual(
+    painRows[0].map((k) => k.display),
+    ["মাথা", "বুক", "পেট", "পিঠ", "হাত", "পা"]
+  );
+  assert.deepEqual(
+    painRows[1].map((k) => k.cmd),
+    ["close_overlay", "quick_call"]
   );
 });
 
@@ -124,20 +147,35 @@ run("Settings validation preserves independent keyboard & text fonts/sizes and e
   assert.equal(allCmds.includes("caregiver_mode"), false); // Never expose lockout toggle in scan grid
   assert.deepEqual(
     sRows[sRows.length - 1].map((c) => c.cmd),
-    ["navigate", "menu", "pause"]
+    ["navigate", "menu", "pause", "quick_call"]
   );
   assert.deepEqual(
     sRows[2].map((c) => c.cmd),
     ["toggle_sound_feedback", "toggle_auto_speak", "test_voice"]
   );
+  assert.equal(sRows[2][0].isToggle, true);
+  assert.equal(sRows[2][1].isToggle, true);
   assert.deepEqual(
     sRows[3].map((c) => c.cmd),
     ["cycle_app_theme", "cycle_hl_theme"]
   );
+  assert.ok(sRows[3][1].colorDot);
   assert.deepEqual(
     buildHelpRows()[0].map((c) => c.cmd),
-    ["navigate", "menu", "pause"]
+    ["navigate", "menu", "pause", "quick_call"]
   );
+
+  // Limit states reflect patientMinDwell/patientMaxDwell and font bounds (18..44)
+  const atMin = buildSettingsRows({
+    settings: sanitizeSettings({ dwellMs: 800, patientMinDwell: 800, kbdFontSize: 18 }),
+  });
+  assert.equal(atMin[0][1].isLimit, true);
+  assert.equal(atMin[1][0].isLimit, true);
+  const atMax = buildSettingsRows({
+    settings: sanitizeSettings({ dwellMs: 2500, patientMaxDwell: 2500, kbdFontSize: 44 }),
+  });
+  assert.equal(atMax[0][0].isLimit, true);
+  assert.equal(atMax[1][1].isLimit, true);
 });
 
 console.log("\nAll Phase 4 tests passed!");

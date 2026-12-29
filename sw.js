@@ -8,7 +8,7 @@
  * - /api/*, Firebase CDN, Google Auth/APIs: Always Network-Only (never cached).
  */
 
-const CACHE_NAME = "sahay-app-v4";
+const CACHE_NAME = "sahay-app-v5";
 
 const CORE_PRECACHE = [
   "/",
@@ -21,8 +21,11 @@ const CORE_PRECACHE = [
   "/assets/icon-maskable-192.png",
   "/assets/icon-maskable-512.png",
   "/css/fonts.css",
-  "/css/style.css",
-  "/css/v2.css",
+  "/css/tokens.css",
+  "/css/layout.css",
+  "/css/keyboard.css",
+  "/css/pages.css",
+  "/css/themes.css",
   "/fonts/baloo-da-2-bengali-400.woff2",
   "/fonts/baloo-da-2-latin-400.woff2",
   "/fonts/hind-siliguri-bengali-400.woff2",
@@ -55,6 +58,9 @@ const CORE_PRECACHE = [
   "/js/scanner.js",
   "/js/storage.js",
   "/js/tts.js",
+  "/js/ui/render.js",
+  "/js/ui/settings_view.js",
+  "/js/ui/phrases_view.js",
 ];
 
 self.addEventListener("install", (event) => {

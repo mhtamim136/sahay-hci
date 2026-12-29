@@ -1,0 +1,755 @@
+/**
+ * Sahay App Shell, 100dvh Viewport Lock, Sidebar, Top Header, Banners, Overlays & Responsive Rules.
+ */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 146px minmax(0, 1fr);
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Left Vertical Sidebar */
+.sidebar {
+  background: var(--card);
+  border-right: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px 10px 12px;
+  gap: 6px;
+  user-select: none;
+  overflow-y: auto;
+  z-index: 25;
+}
+
+.brand-mark {
+  font-size: 27px;
+  font-weight: 800;
+  color: var(--acc);
+  text-align: center;
+  padding: 2px 0 8px;
+  letter-spacing: -0.2px;
+  line-height: 1.15;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-tab,
+.sidebar-care-btn {
+  width: 100%;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--mute);
+  border-radius: var(--radius-md);
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.nav-tab svg,
+.sidebar-care-btn svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.nav-tab:hover:not(.is-active),
+.sidebar-care-btn:hover:not(.is-caregiver-on) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.nav-tab:active,
+.sidebar-care-btn:active {
+  transform: scale(0.97);
+}
+
+/* Step 1.4: High-contrast filled primary active nav button */
+.nav-tab.is-active {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border-color: var(--acc);
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(11, 92, 99, 0.22);
+}
+
+/* Caregiver toggle pinned cleanly at bottom (kept per owner instruction) */
+.sidebar-care-btn {
+  margin-top: auto;
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14.5px;
+  padding: 9px 4px;
+}
+
+.sidebar-care-btn.is-caregiver-on {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border-color: var(--acc);
+  font-weight: 700;
+}
+
+/* Main Viewport Column (strictly inside 100dvh in Patient mode!) */
+.main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 18px 10px;
+  min-width: 0;
+  min-height: 0;
+  height: 100dvh;
+  overflow: hidden;
+  position: relative;
+}
+
+body[data-mode="caregiver"] .main-col {
+  overflow-y: auto;
+}
+
+/* Calm Single-Line Top Bar (keeps Google Login & Fullscreen per owner instruction) */
+.top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  flex: none;
+  user-select: none;
+}
+
+.top-header-left {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--ok);
+  flex: none;
+}
+
+.status-dot[data-state="pause"] {
+  background: #d97706;
+}
+
+.status-dot[data-state="asleep"] {
+  background: #6366f1;
+}
+
+.top-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.top-hint {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--mute);
+  white-space: nowrap;
+}
+
+.top-btn {
+  height: 36px;
+  min-width: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.top-btn:hover {
+  background: var(--hover);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.top-btn--icon {
+  padding: 0 8px;
+}
+
+.top-btn.is-signed-in,
+.top-btn.is-active {
+  background: var(--soft);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+/* View Panels */
+.view-panel {
+  display: none;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.view-panel.is-active {
+  display: flex;
+}
+
+body[data-mode="caregiver"] .view-panel.is-active {
+  flex: 1 0 auto;
+  overflow: visible;
+}
+
+/* Safety & Feedback Banners (drop-down calm floating toast) */
+.state-banner {
+  border-radius: var(--radius-md);
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex: none;
+}
+
+.state-banner--paused {
+  background: #1f3352;
+  border: 2px solid #93c5fd;
+  color: #eff6ff;
+}
+
+.state-banner--asleep {
+  background: #2b2a58;
+  border: 2px solid #a5b4fc;
+  color: #eef2ff;
+}
+
+.state-banner--caregiver {
+  background: var(--tint);
+  border: 2px solid var(--scan-edge);
+  color: var(--scan-ink);
+}
+
+.toast-banner {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 90;
+  background: var(--ink);
+  color: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-md);
+  padding: 10px 22px;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow: var(--shadow-pop);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 720px);
+  animation: toastDrop 250ms var(--ease);
+}
+
+.toast-banner.is-warn {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+@keyframes toastDrop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.btn-banner-action {
+  background: var(--ok);
+  color: var(--ok-ink);
+  border: 2px solid #a7f3d0;
+  border-radius: var(--radius-sm);
+  padding: 5px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Reusable Utility Buttons */
+.btn-utility {
+  background: var(--card);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.btn-utility:hover {
+  background: var(--hover);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.btn-utility--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-utility--danger:hover {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-primary {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border: 2px solid var(--acc);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.btn-primary:hover {
+  background: var(--acc-hover);
+  border-color: var(--acc-hover);
+}
+
+/* Caregiver-only quiet footer strip (hidden in Patient mode per Step 6!) */
+.caregiver-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 4px 2px 0;
+  font-size: 13px;
+  color: var(--mute);
+  flex: none;
+}
+
+.caregiver-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.footer-link-btn {
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.footer-link-btn:hover {
+  background: var(--hover);
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+/* Hide caregiver-only areas cleanly in Patient mode */
+body[data-mode="switch"] .caregiver-only {
+  display: none;
+}
+
+body[data-mode="caregiver"] .patient-only {
+  display: none;
+}
+
+/* Overlays (Menu, More Actions, Pain Picker, Clear Confirm, Format, Adaptive, Welcome Guide, Mobile Notice) */
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(16, 22, 28, 0.58);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.overlay-card {
+  width: 100%;
+  max-width: 960px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-pop);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.overlay-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.overlay-desc {
+  font-size: 16px;
+  color: var(--mute);
+}
+
+.overlay-sleep-note {
+  background: #2b2a58;
+  color: #eef2ff;
+  border: 2px solid #a5b4fc;
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Welcome Guide (larger calm Bangla text per Step 6) */
+.welcome-guide-card {
+  max-width: 820px;
+}
+
+.welcome-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.welcome-step {
+  background: var(--soft);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome-step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--acc);
+  color: var(--acc-ink);
+  font-size: 19px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-step h3 {
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.welcome-step p {
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.welcome-guide-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Mobile Notice (portrait phone <= 640px) */
+.mobile-notice-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(16, 22, 28, 0.78);
+  backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  body:not(.mobile-notice-dismissed) .mobile-notice-backdrop {
+    display: flex;
+  }
+}
+
+.mobile-notice-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--acc);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  box-shadow: var(--shadow-pop);
+}
+
+.mobile-notice-icon {
+  color: var(--acc);
+  display: flex;
+  justify-content: center;
+}
+
+.mobile-notice-title {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.mobile-notice-desc {
+  font-size: 14.5px;
+  color: var(--mute);
+  line-height: 1.5;
+}
+
+.mobile-notice-tips {
+  list-style: none;
+  background: var(--soft);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.mobile-notice-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Short Landscape (e.g. 844x390 / 800x360) */
+@media (max-height: 460px) and (min-width: 520px) {
+  .app-shell {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding: 4px 4px;
+    gap: 2px;
+    overflow: hidden;
+    justify-content: space-between;
+  }
+  .sidebar-nav {
+    gap: 2px;
+  }
+  .brand-mark {
+    display: none;
+  }
+  .nav-tab,
+  .sidebar-care-btn {
+    padding: 4px 2px;
+    font-size: 10.5px;
+    gap: 1px;
+    border-radius: 9px;
+    line-height: 1.1;
+  }
+  .nav-tab svg,
+  .sidebar-care-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .main-col {
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .top-header {
+    min-height: 28px;
+  }
+  .page-title {
+    font-size: 16px;
+  }
+  .top-hint,
+  .status-inline {
+    font-size: 11.5px;
+  }
+  .top-btn {
+    height: 26px;
+    font-size: 11px;
+    padding: 0 7px;
+  }
+  .view-panel {
+    gap: 4px;
+  }
+}
+
+/* Compact Laptop Height (1280x600 / 1366x650) */
+@media (max-height: 690px) and (min-width: 769px) {
+  .sidebar {
+    padding: 10px 8px;
+    gap: 4px;
+  }
+  .brand-mark {
+    font-size: 24px;
+    padding: 0 0 4px;
+  }
+  .nav-tab,
+  .sidebar-care-btn {
+    padding: 8px 4px;
+    font-size: 15px;
+  }
+  .nav-tab svg,
+  .sidebar-care-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+  .main-col {
+    padding: 7px 14px;
+    gap: 6px;
+  }
+  .top-header {
+    min-height: 34px;
+  }
+  .page-title {
+    font-size: 21px;
+  }
+  .view-panel {
+    gap: 6px;
+  }
+}
+
+/* Portrait Mobile (<= 768px, e.g. 360x800) */
+@media (max-width: 768px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    height: 100dvh;
+  }
+  .sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    height: 64px;
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-right: none;
+    border-top: 2px solid var(--line);
+    gap: 2px;
+    overflow: hidden;
+  }
+  .brand-mark {
+    display: none;
+  }
+  .sidebar-nav {
+    flex: 1;
+    flex-direction: row;
+    gap: 2px;
+    min-width: 0;
+  }
+  .nav-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 1px;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  .nav-tab svg,
+  .sidebar-care-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .sidebar-care-btn {
+    margin-top: 0;
+    width: auto;
+    flex: 0 0 auto;
+    padding: 5px 6px;
+    font-size: 10.5px;
+  }
+  .main-col {
+    padding: 8px 8px 72px;
+    gap: 6px;
+    overflow-y: auto;
+  }
+  .top-hint {
+    display: none;
+  }
+  .page-title {
+    font-size: 18px;
+  }
+  .status-inline {
+    display: none;
+  }
+  .top-btn {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+  .welcome-steps-grid {
+    grid-template-columns: 1fr;
+  }
+  .toast-banner {
+    font-size: 15px;
+    padding: 9px 16px;
+    top: 8px;
+  }
+}

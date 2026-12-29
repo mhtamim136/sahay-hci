@@ -1,0 +1,200 @@
+/**
+ * Sahay Theme Overrides (Cream, Dark, High Contrast) + Reduced Motion + .is-hidden.
+ * Zero !important rules anywhere in this stylesheet.
+ */
+
+/* Soft Warm Cream (Low-Glare Paper) */
+body[data-theme="cream"] {
+  --bg: #f1e9da;
+  --card: #fffcf5;
+  --ink: #1e1a14;
+  --mute: #5e5346;
+  --line: #d4c6b0;
+  --acc: #0b5c63;
+  --acc-ink: #ffffff;
+  --acc-hover: #08484e;
+  --soft: #e6efe9;
+  --hover: #ebe2d2;
+  --tile: #f4ecdd;
+  --danger: #a1261e;
+  --danger-hover: #851f18;
+  --danger-soft: #faeae7;
+  --ok: #1d7a4c;
+  --ok-ink: #ffffff;
+}
+
+body[data-theme="cream"][data-hl="amber"] {
+  --scan: #ffc83d;
+  --scan-edge: #8a5200;
+  --scan-ink: #14202b;
+  --tint: #fff0be;
+}
+
+/* Dark Slate (Matches sahay-redesign.html night tokens + fixed readable placeholder/notes!) */
+body[data-theme="dark"] {
+  --bg: #10161c;
+  --card: #1a232c;
+  --ink: #f0f3f6;
+  --mute: #b4c0cc;
+  --line: #35424f;
+  --acc: #6fd0ca;
+  --acc-ink: #0f171c;
+  --acc-hover: #90dfda;
+  --soft: #1f3a3d;
+  --hover: #263340;
+  --tile: #141c24;
+  --danger: #c0392f;
+  --danger-hover: #d84b40;
+  --danger-soft: #3f1d1b;
+  --ok: #219159;
+  --ok-ink: #ffffff;
+  --shadow-scan: 0 0 0 5px var(--scan), 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="dark"][data-hl="amber"] {
+  --scan: #ffc83d;
+  --scan-edge: #ffffff;
+  --scan-ink: #14202b;
+  --tint: #4a3a12;
+}
+
+body[data-theme="dark"][data-hl="cyan"] {
+  --scan: #59d6f0;
+  --scan-edge: #ffffff;
+  --scan-ink: #082f49;
+  --tint: #133b4a;
+}
+
+body[data-theme="dark"][data-hl="coral"] {
+  --scan: #ff9e80;
+  --scan-edge: #ffffff;
+  --scan-ink: #2b0a0d;
+  --tint: #4b241d;
+}
+
+body[data-theme="dark"] .editor-placeholder,
+body[data-theme="dark"] .smart-kar-placeholder {
+  color: #b4c0cc;
+}
+
+body[data-theme="dark"] .cg-select option {
+  background: #1a232c;
+  color: #f0f3f6;
+}
+
+body[data-theme="dark"] .toast-banner {
+  background: #f0f3f6;
+  color: #10161c;
+  border-color: #f0f3f6;
+}
+
+body[data-theme="dark"] .state-banner--caregiver {
+  background: #4a3a12;
+  border-color: #ffc83d;
+  color: #fef3c7;
+}
+
+body[data-theme="dark"] .scan-key--kar-dynamic .kar-hint {
+  color: #d1dde8;
+}
+
+/* High Contrast (Severe Low Vision — fixed "আরও শব্দ" contrast box too!) */
+body[data-theme="contrast"] {
+  --bg: #000000;
+  --card: #0c0c0c;
+  --ink: #ffffff;
+  --mute: #fef08a;
+  --line: #a1a1aa;
+  --acc: #5eead4;
+  --acc-ink: #000000;
+  --acc-hover: #99f6e4;
+  --soft: #112a29;
+  --hover: #222222;
+  --tile: #141414;
+  --danger: #dc2626;
+  --danger-hover: #ef4444;
+  --danger-soft: #3b0d0d;
+  --ok: #16a34a;
+  --ok-ink: #000000;
+  --shadow-scan: 0 0 0 6px var(--scan);
+}
+
+body[data-theme="contrast"][data-hl="amber"] {
+  --scan: #ffc83d;
+  --scan-edge: #ffffff;
+  --scan-ink: #000000;
+  --tint: #3d3000;
+}
+
+body[data-theme="contrast"][data-hl="cyan"] {
+  --scan: #59d6f0;
+  --scan-edge: #ffffff;
+  --scan-ink: #000000;
+  --tint: #093545;
+}
+
+body[data-theme="contrast"][data-hl="coral"] {
+  --scan: #ff9e80;
+  --scan-edge: #ffffff;
+  --scan-ink: #000000;
+  --tint: #451c16;
+}
+
+/* Ensure "আরও শব্দ" and suggestion tiles stay sharp on High Contrast (no dark blue box!) */
+body[data-theme="contrast"] .scan-row--suggestion .scan-key--suggestion,
+body[data-theme="contrast"] .scan-row--suggestion .scan-key--role-page,
+body[data-theme="contrast"] .scan-row--vowels .scan-key {
+  background: #141414;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+body[data-theme="contrast"] .cg-select option {
+  background: #0c0c0c;
+  color: #ffffff;
+}
+
+body[data-theme="contrast"] .toast-banner {
+  background: #ffc83d;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+body[data-theme="contrast"] .state-banner--caregiver {
+  background: #3d3000;
+  border-color: #ffc83d;
+  color: #fef08a;
+}
+
+body[data-theme="contrast"] .editor-placeholder,
+body[data-theme="contrast"] .smart-kar-placeholder {
+  color: #fef08a;
+}
+
+/* Reduced motion: disable all transitions and keyframe animations */
+@media (prefers-reduced-motion: reduce) {
+  .editor-cursor,
+  .scan-key.scan-cell-active::after,
+  .scan-key.scan-cell-flash,
+  .toast-banner {
+    animation: none;
+  }
+  button,
+  input,
+  select,
+  .scan-row,
+  .overlay-scan-row,
+  .toggle-sw,
+  .toggle-sw::after {
+    transition: none;
+  }
+}
+
+/* Universal hidden utility placed last so it beats flex/grid cleanly with ZERO !important */
+.is-hidden,
+.state-banner.is-hidden,
+.toast-banner.is-hidden,
+.overlay-backdrop.is-hidden,
+.kbd-note.is-empty {
+  display: none;
+}

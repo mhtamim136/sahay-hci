@@ -3,7 +3,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Editor } from "../js/editor.js";
-import { buildWriteRows, buildSettingsRows, buildPracticeRows, PAGE_1_ALPHA_ROWS } from "../js/layout.js";
+import {
+  buildWriteRows,
+  buildSettingsRows,
+  buildPracticeRows,
+  PAGE_1_ALPHA_ROWS,
+  buildSmartKarRow,
+} from "../js/layout.js";
 import { DEFAULT_SETTINGS, APP_THEMES, sanitizeSettings } from "../js/storage.js";
 import { predictKlmSentence, predictSmartWriteKlmSentence } from "../js/evaluation.js";
 import { formatShortVoiceLabel, BanglaTTS } from "../js/tts.js";
@@ -104,15 +110,18 @@ run("Storage supports 4 themes (day default), writeLayout, autoSpeakWord, and so
   assert.equal(fallback.boardMode, "full");
 });
 
-run("Write & Practice align on Smart Kar Row, Page 2 is closer (Col 4), and Settings include auto-speak", () => {
+run("Write & Practice align on reserved Smart Kar Row, Page 2 is on unified action row, and Settings stay patient-safe", () => {
   const alphaWrite = buildWriteRows({ page: 1, suggestions: [], writeLayout: "alphabetical" });
-  assert.equal(alphaWrite[1][0].output, PAGE_1_ALPHA_ROWS[0][0].output); // অ
-  assert.equal(alphaWrite[2][2].output, "ক");
+  // Row 0 = suggestions, Row 1 = reserved Smart Kar [], Row 2 = first letter row (অ), Row 3 = (ও, ঔ, ক...)
+  assert.deepEqual(alphaWrite[1], []);
+  assert.equal(alphaWrite[2][0].output, PAGE_1_ALPHA_ROWS[0][0].output); // অ
+  assert.equal(alphaWrite[3][2].output, "ক");
 
-  // আরও (page2) sits at Col 4 (before ?) on Page 1 Command Row
+  // Unified 10-item action row places আরও বর্ণ (page2) at Col 6 and আরও কাজ (more_actions) at Col 9
   const freqWrite = buildWriteRows({ page: 1, suggestions: [] });
-  assert.equal(freqWrite[5][4].cmd, "page2");
-  assert.equal(freqWrite[5][5].output, "?");
+  assert.equal(freqWrite[6].length, 10);
+  assert.equal(freqWrite[6][6].cmd, "page2");
+  assert.equal(freqWrite[6][9].cmd, "more_actions");
 
   const sRows = buildSettingsRows({
     settings: DEFAULT_SETTINGS,
@@ -126,12 +135,13 @@ run("Write & Practice align on Smart Kar Row, Page 2 is closer (Col 4), and Sett
   assert.ok(cmds.includes("kbd_size_up"));
   assert.ok(cmds.includes("toggle_sound_feedback"));
   assert.ok(cmds.includes("toggle_auto_speak"));
+  assert.ok(cmds.includes("quick_call"));
   assert.equal(cmds.includes("caregiver_mode"), false);
-  assert.equal(cmds.includes("cycle_app_theme"), true); // Safe Eye Comfort control per mockup #7
+  assert.equal(cmds.includes("cycle_app_theme"), true);
   assert.equal(cmds.includes("cycle_hl_theme"), true);
   assert.equal(cmds.includes("test_voice"), true);
-  assert.equal(cmds.includes("toggle_write_layout"), false); // Locked away in Caregiver Settings
-  assert.equal(cmds.includes("toggle_gemini"), false); // Locked away in Caregiver Settings
+  assert.equal(cmds.includes("toggle_write_layout"), false);
+  assert.equal(cmds.includes("toggle_gemini"), false);
 
   const ed = new Editor();
   ed.insertChar("ক", "consonant");
@@ -143,37 +153,57 @@ run("Write & Practice align on Smart Kar Row, Page 2 is closer (Col 4), and Sett
   });
   assert.equal(pRowsWithKar[1].some((k) => k.display === "কা"), true);
   assert.equal(pRowsWithKar[2][0].output, "ক");
-  assert.ok(pRowsWithKar[pRowsWithKar.length - 1].some((c) => c.cmd === "practice_reset"));
+  const pBottom = pRowsWithKar[pRowsWithKar.length - 1];
+  const resetKey = pBottom.find((c) => c.cmd === "practice_reset");
+  assert.ok(resetKey);
+  assert.notEqual(resetKey.role, "danger"); // Non-red calm styling per Step 5
+  assert.equal(pBottom[pBottom.length - 1].cmd, "quick_call");
   assert.equal(pRowsWithKar.flat().some((k) => (k.display || "").includes("\u25CC")), false);
 });
 
-run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC), and supports bedside simple mode", () => {
+run("2-page Smart Kar Row reserves Row 1 (zero jump), eliminates dotted circles (U+25CC), and exposes all signs/folas", () => {
   const ed = new Editor();
-  // Empty editor -> 0 dotted circles, 0 smart kar rows, 7 total rows
+  // Empty editor -> 0 dotted circles, Row 1 reserved as [] (zero jump!), 7 total rows
   const emptyRows = buildWriteRows({ page: 1, suggestions: [], signPreview: ed.getSignPreviewState() });
   assert.equal(emptyRows.length, 7);
+  assert.deepEqual(emptyRows[1], []);
   assert.equal(emptyRows.flat().some((k) => (k.display || "").includes("\u25CC")), false);
   assert.equal(emptyRows.flat().some((k) => k.isSmartKar), false);
 
-  // Type ব -> Smart Kar Row inserts cleanly at Row 1 with vowel signs, 1-tap য/র/ব-ফলা, যুক্ত (্), and বং
+  // Type ব -> Smart Kar Row fills Row 1 in-place (still 7 total rows — zero vertical jump!)
   ed.insertChar("ব", "consonant");
   const afterB = buildWriteRows({ page: 1, suggestions: ["ব্যথা"], signPreview: ed.getSignPreviewState() });
-  assert.equal(afterB.length, 8);
+  assert.equal(afterB.length, 7);
   assert.deepEqual(
     afterB[1].map((k) => k.display),
-    ["বা", "বি", "বী", "বু", "বে", "বো", "ব্য", "ব্র", "ব্ব", "ব্", "বং"]
+    ["বা", "বি", "বী", "বু", "বে", "বো", "ব্য", "ব্র", "ব্", "আরও কার"]
   );
   assert.equal(afterB[1][6].hint, "য-ফলা");
   assert.equal(afterB[1][7].hint, "র-ফলা");
-  assert.equal(afterB[1][8].hint, "ব-ফলা");
-  assert.equal(afterB[1][9].hint, "যুক্ত");
-  assert.equal(afterB.flat().some((k) => (k.display || "").includes("\u25CC")), false);
+  assert.equal(afterB[1][8].hint, "যুক্ত");
+  assert.equal(afterB[1][9].cmd, "kar_more");
 
-  // Pick বা -> Smart Kar Row disappears immediately (cannot double-apply kar)
+  // Smart Kar Page 2 exposes ব-ফলা, ূ, ৃ, ৈ, ৌ, ং, ঃ, ঁ cleanly with ← আগে back button
+  const afterBP2 = buildWriteRows({
+    page: 1,
+    karPage: 1,
+    suggestions: ["ব্যথা"],
+    signPreview: ed.getSignPreviewState(),
+  });
+  assert.deepEqual(
+    afterBP2[1].map((k) => k.display),
+    ["← আগে", "ব্ব", "বূ", "বৃ", "বৈ", "বৌ", "বং", "বঃ", "বঁ"]
+  );
+  assert.equal(afterBP2[1][1].hint, "ব-ফলা");
+  assert.equal(afterBP2.flat().some((k) => (k.display || "").includes("\u25CC")), false);
+  assert.deepEqual(buildSmartKarRow(null, 0), []);
+
+  // Pick বা -> Smart Kar Row switches to post-mark row (still 7 total rows, no double kar)
   ed.insertChar("\u09BE", "sign");
   const afterBa = buildWriteRows({ page: 1, suggestions: ["বাবা"], signPreview: ed.getSignPreviewState() });
   assert.equal(afterBa.length, 7);
-  assert.equal(afterBa.flat().some((k) => k.isSmartKar), false);
+  assert.equal(afterBa[1].some((k) => k.output === "\u09BE"), false);
+  assert.equal(afterBa[1].some((k) => k.display === "বাং"), true);
 
   // Compose ব্যাকরণ using 1-tap য-ফলা (ব্য) and স্বাধীন using 1-tap ব-ফলা (স্ব)
   const wordEd = new Editor();
@@ -196,16 +226,15 @@ run("Smart Kar Row appears ONLY on consonant, eliminates dotted circles (U+25CC)
   swEd.insertChar("ন", "consonant");
   assert.equal(swEd.getPlainText(), "স্বাধীন");
 
-  // Page 2 exposes attached post-marks বাং, বাঃ, বাঁ safely when canAttachMark=true
+  // Page 2 keeps attached post-marks বাং, বাঃ, বাঁ safely when canAttachMark=true
   const p2AfterBa = buildWriteRows({ page: 2, suggestions: [], signPreview: ed.getSignPreviewState() });
   assert.ok(p2AfterBa.flat().some((k) => k.display === "বাং"));
   assert.equal(p2AfterBa.flat().some((k) => (k.display || "").includes("\u25CC")), false);
 
-  // Bedside Simple mode trims Row 6 clutter; Quick Call sits at END of Row 0 in both modes
+  // Both simple & full modes keep Quick Call at END of Row 0 and unified 10-item action row
   const simpleWrite = buildWriteRows({ page: 1, suggestions: [], boardMode: "simple" });
   assert.equal(simpleWrite[0][simpleWrite[0].length - 1].cmd, "quick_call");
-  const recCmds = simpleWrite[simpleWrite.length - 1].map((c) => c.cmd);
-  assert.deepEqual(recCmds, ["undo", "clear_prompt", "pause"]);
+  assert.equal(simpleWrite[simpleWrite.length - 1].length, 10);
 });
 
 run("Smart Write KLM benchmark improves everyday typing speed and predicts আমি তোমাকে ভালোবাসি। cleanly", () => {
@@ -259,7 +288,7 @@ run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫
   assert.equal(p0[0].length, 7);
   assert.equal(p0[0][4].word, "মা");
   assert.equal(p0[0][5].cmd, "more_words");
-  assert.equal(p0[0][5].display, "আরও শব্দ");
+  assert.equal(p0[0][5].display, "আরও");
   assert.equal(p0[0][6].cmd, "quick_call");
 
   const p1 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 1 });
@@ -303,11 +332,13 @@ run("Audit fixes: Full board quick_call, post-danda prediction, clearAll style r
   assert.equal(ed.getPlainText(), "ক");
   assert.deepEqual(ed.getActiveStyle(), { bold: true, italic: true, underline: false });
 
-  // 4. Practice Page 1 omits duplicate menu; Page 2 keeps it
+  // 4. Practice Page 1 & 2 omit duplicate menu and always keep ডাকুন at end
   const p1 = buildPracticeRows({ page: 1, suggestions: [], layoutMode: "frequency_prediction" });
   const p2 = buildPracticeRows({ page: 2, suggestions: [], layoutMode: "frequency_prediction" });
   assert.equal(p1[p1.length - 1].some((k) => k.cmd === "menu"), false);
-  assert.equal(p2[p2.length - 1].some((k) => k.cmd === "menu"), true);
+  assert.equal(p2[p2.length - 1].some((k) => k.cmd === "menu"), false);
+  assert.equal(p1[p1.length - 1][p1[p1.length - 1].length - 1].cmd, "quick_call");
+  assert.equal(p2[p2.length - 1][p2[p2.length - 1].length - 1].cmd, "quick_call");
 
   // 5. BanglaTTS ignores benign canceled/interrupted error codes
   class MockUtt {

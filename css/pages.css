@@ -1,0 +1,1059 @@
+/**
+ * Sahay Page Styles: Settings (Patient 4-Row + Caregiver Shell), Phrases (Emergency + Pain Picker),
+ * Practice (Calm Patient View + Caregiver Research Panel), and Help (3 Illustrated Steps).
+ */
+
+/* ==============================
+   STEP 3: Patient Settings — 4 Full-Width Single-Color Rows
+   ============================== */
+.patient-settings-rows {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setting-row {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.setting-meta {
+  width: clamp(230px, 27%, 360px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+
+.setting-ic {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: var(--soft);
+  color: var(--acc);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.setting-ic svg {
+  width: 32px;
+  height: 32px;
+}
+
+.setting-title {
+  font-size: clamp(21px, 2vw, 30px);
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.setting-desc {
+  font-size: clamp(13px, 1.1vw, 17px);
+  color: var(--mute);
+  font-weight: 500;
+}
+
+.setting-ctl {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.setting-ctl .scan-key {
+  background: var(--card);
+  font-size: clamp(19px, 1.8vw, 28px);
+  font-weight: 700;
+  padding: 6px 14px;
+}
+
+.setting-val {
+  width: clamp(150px, 20%, 240px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: clamp(19px, 1.8vw, 28px);
+  font-weight: 800;
+  color: var(--acc);
+  flex: none;
+}
+
+.meter {
+  display: flex;
+  gap: 5px;
+}
+
+.meter i {
+  display: inline-block;
+  width: 22px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.meter i.is-filled {
+  background: var(--acc);
+}
+
+/* Toggle Pill Switch inside Sound buttons */
+.toggle-sw {
+  width: 62px;
+  height: 34px;
+  border-radius: 30px;
+  background: var(--line);
+  position: relative;
+  flex: none;
+  transition: background-color 250ms var(--ease);
+}
+
+.toggle-sw::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  top: 4px;
+  left: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 250ms var(--ease);
+}
+
+.scan-key.is-toggle-on .toggle-sw {
+  background: var(--ok);
+}
+
+.scan-key.is-toggle-on .toggle-sw::after {
+  transform: translateX(28px);
+}
+
+.toggle-state-text {
+  font-size: clamp(14px, 1.25vw, 19px);
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.scan-key.is-toggle-on .toggle-state-text {
+  color: var(--ok);
+}
+
+.hl-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--scan-edge);
+  flex: none;
+}
+
+/* Bottom Navigation Row inside Settings, Phrases & Help (readable, single-line on desktop!) */
+.settings-nav-row,
+.phrase-nav-row,
+.help-nav-row {
+  flex: 0 0 clamp(64px, 11dvh, 88px);
+}
+
+.settings-nav-row .scan-key,
+.phrase-nav-row .scan-key,
+.help-nav-row .scan-key {
+  font-size: clamp(16px, 1.45vw, 22px);
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 4px 10px;
+}
+
+.settings-nav-row .scan-key--role-primary,
+.phrase-nav-row .scan-key--role-primary,
+.help-nav-row .scan-key--role-primary {
+  flex: 1.55 1 0;
+}
+
+/* Caregiver Mode: preserve full intrinsic heights so upper Patient panels NEVER crush! */
+body[data-mode="caregiver"] .patient-settings-rows {
+  flex: 0 0 auto;
+}
+
+body[data-mode="caregiver"] .setting-row {
+  flex: 0 0 auto;
+  min-height: 76px;
+}
+
+body[data-mode="caregiver"] .settings-nav-row,
+body[data-mode="caregiver"] .phrase-emergency-row,
+body[data-mode="caregiver"] .phrase-nav-row,
+body[data-mode="caregiver"] .help-nav-row {
+  flex: 0 0 auto;
+  min-height: 58px;
+}
+
+body[data-mode="caregiver"] .phrase-layout,
+body[data-mode="caregiver"] .phrase-board-grid,
+body[data-mode="caregiver"] .phrase-tiles-col,
+body[data-mode="caregiver"] .help-cards-grid {
+  flex: 0 0 auto;
+}
+
+body[data-mode="caregiver"] .phrase-tiles-col .scan-row--phrases {
+  flex: 0 0 auto;
+  min-height: 68px;
+}
+
+body[data-mode="caregiver"] .help-cards-grid {
+  min-height: 220px;
+}
+
+/* Caregiver Settings Shell (Single-border clean surface, no nested boxes) */
+.cg-settings-shell {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.cg-shell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  background: var(--soft);
+  border-bottom: 2px solid var(--line);
+}
+
+.cg-shell-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.cg-shell-hint {
+  font-size: 13.5px;
+  color: var(--mute);
+  font-weight: 600;
+}
+
+.cg-shell-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+
+.cg-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  background: var(--bg);
+  border-right: 2px solid var(--line);
+}
+
+.cg-tab {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cg-tab:hover:not(.is-active) {
+  background: var(--hover);
+}
+
+.cg-tab.is-active {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border-color: var(--acc);
+  font-weight: 700;
+}
+
+.cg-tab-panels {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cg-tab-panel {
+  display: none;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cg-tab-panel.is-active {
+  display: flex;
+}
+
+.cg-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.cg-section:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.cg-section-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.cg-fields-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.cg-span-2 {
+  grid-column: 1 / -1;
+}
+
+.ctrl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ctrl-inline-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cg-select,
+.cg-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 14.5px;
+}
+
+.cg-select:hover,
+.cg-input:hover {
+  border-color: var(--acc);
+}
+
+.cg-range {
+  width: 100%;
+  accent-color: var(--acc);
+}
+
+.settings-preset-bar,
+.cg-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-preset {
+  flex: 1 1 140px;
+  background: var(--soft);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.btn-preset:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.cg-note {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--mute);
+  background: var(--soft);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border-left: 4px solid var(--acc);
+}
+
+.cg-note.is-error {
+  border-left-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.preview-card {
+  background: var(--soft);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preview-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+}
+
+.preview-kbd-sample {
+  font-family: var(--kbd-font);
+  font-size: var(--kbd-size);
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.preview-editor-sample {
+  font-family: var(--editor-font);
+  font-size: var(--editor-size);
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.account-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.status-pill {
+  background: var(--soft);
+  color: var(--mute);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ==============================
+   STEP 4: Phrases View (Emergency Row + Big Expanding Tiles + Pain Picker)
+   ============================== */
+.phrase-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phrase-emergency-row {
+  flex: 0 0 clamp(60px, 11dvh, 84px);
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.phrase-emergency-row .scan-key {
+  background: var(--card);
+  border-color: var(--danger);
+  color: var(--ink);
+  font-size: clamp(16px, 1.5vw, 24px);
+  font-weight: 700;
+}
+
+.phrase-emergency-row .scan-key--role-emergency {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.phrase-board-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.phrase-cat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.phrase-cat-col .scan-key {
+  font-size: clamp(17px, 1.5vw, 24px);
+  font-weight: 700;
+  background: var(--tile);
+}
+
+.phrase-cat-col .scan-key--role-selected_cat,
+.phrase-cat-col .scan-key--role-selected_cat:hover:not(.scan-cell-active) {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--acc-ink);
+}
+
+.phrase-tiles-col {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phrase-tiles-col .scan-row--phrases {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.phrase-tiles-col .scan-key {
+  font-size: clamp(19px, 1.8vw, 28px);
+  font-weight: 700;
+  background: var(--card);
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.phrase-empty-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  background: var(--card);
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--mute);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.phrase-nav-row {
+  flex: 0 0 clamp(60px, 10dvh, 80px);
+}
+
+.caregiver-box {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.caregiver-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.caregiver-add-row {
+  display: flex;
+  gap: 8px;
+}
+
+.caregiver-phrase-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cg-phrase-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* ==============================
+   STEP 5: Practice View (Calm Patient Header + Caregiver Research Controls)
+   ============================== */
+.practice-target-card {
+  flex: none;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.practice-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.practice-target-text {
+  font-size: clamp(22px, 2.2vw, 34px);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.practice-match-ok {
+  color: var(--ok);
+}
+
+.practice-match-rest {
+  color: var(--ink);
+}
+
+.practice-typed-box {
+  background: var(--soft);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-family: var(--editor-font);
+  font-size: clamp(20px, 1.9vw, 30px);
+  font-weight: 600;
+  min-height: 44px;
+  color: var(--ink);
+}
+
+.practice-progress-pill {
+  background: var(--soft);
+  color: var(--acc);
+  border: 1.5px solid var(--acc);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.practice-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.practice-metrics-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.practice-metric-pill {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.practice-mouse-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+/* ==============================
+   STEP 6: Help View (3 Illustrated Patient Cards + Caregiver Technical Card)
+   ============================== */
+.help-cards-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.help-step-card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.help-illustration {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  background: var(--soft);
+  color: var(--acc);
+  display: grid;
+  place-items: center;
+}
+
+.help-step-num {
+  background: var(--acc);
+  color: var(--acc-ink);
+  border-radius: 999px;
+  padding: 3px 14px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.help-step-card h3 {
+  font-size: clamp(20px, 1.8vw, 26px);
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.help-step-card p {
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.help-tech-card {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.help-tech-card h3 {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.help-tech-card p {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--mute);
+}
+
+.help-nav-row {
+  flex: 0 0 clamp(62px, 11dvh, 84px);
+}
+
+/* Responsive adjustments */
+@media (max-height: 690px) and (min-width: 769px) {
+  .setting-row {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .setting-ic {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+  .setting-ic svg {
+    width: 26px;
+    height: 26px;
+  }
+  .setting-title {
+    font-size: 21px;
+  }
+  .setting-desc {
+    font-size: 13.5px;
+  }
+  .settings-nav-row,
+  .phrase-emergency-row,
+  .phrase-nav-row,
+  .help-nav-row {
+    flex: 0 0 58px;
+  }
+  .help-illustration {
+    width: 74px;
+    height: 74px;
+  }
+}
+
+@media (max-height: 460px) and (min-width: 520px) {
+  .setting-row {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .setting-meta {
+    width: 175px;
+    gap: 8px;
+  }
+  .setting-ic {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .setting-ic svg {
+    width: 20px;
+    height: 20px;
+  }
+  .setting-title {
+    font-size: 15px;
+  }
+  .setting-desc {
+    display: none;
+  }
+  .setting-val {
+    width: 108px;
+    font-size: 14px;
+  }
+  .meter i {
+    width: 14px;
+    height: 7px;
+  }
+  .setting-ctl .scan-key {
+    font-size: 14px;
+    padding: 2px 6px;
+  }
+  .toggle-sw {
+    width: 44px;
+    height: 24px;
+  }
+  .toggle-sw::after {
+    width: 18px;
+    height: 18px;
+    top: 3px;
+    left: 3px;
+  }
+  .scan-key.is-toggle-on .toggle-sw::after {
+    transform: translateX(20px);
+  }
+  .settings-nav-row,
+  .phrase-emergency-row,
+  .phrase-nav-row,
+  .help-nav-row {
+    flex: 0 0 42px;
+  }
+  .practice-target-card {
+    padding: 5px 10px;
+    gap: 3px;
+  }
+  .practice-target-text {
+    font-size: 18px;
+  }
+  .practice-typed-box {
+    min-height: 30px;
+    font-size: 16px;
+    padding: 2px 8px;
+  }
+  .help-cards-grid {
+    gap: 8px;
+  }
+  .help-step-card {
+    padding: 8px;
+    gap: 4px;
+  }
+  .help-illustration {
+    width: 46px;
+    height: 46px;
+  }
+  .help-step-card h3 {
+    font-size: 15px;
+  }
+  .help-step-card p {
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .cg-shell-body,
+  .cg-fields-2col,
+  .preview-grid,
+  .caregiver-phrase-list {
+    grid-template-columns: 1fr;
+  }
+  .cg-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 2px solid var(--line);
+  }
+  .cg-tab {
+    width: auto;
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .phrase-board-grid {
+    grid-template-columns: 1fr;
+  }
+  .phrase-cat-col {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .help-cards-grid {
+    grid-template-columns: 1fr;
+    flex: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .patient-settings-rows {
+    flex: none;
+    gap: 6px;
+  }
+  .setting-row {
+    flex: none;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 8px;
+    border-radius: 12px;
+  }
+  .setting-meta {
+    width: 100%;
+    gap: 8px;
+  }
+  .setting-ic {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .setting-ic svg {
+    width: 19px;
+    height: 19px;
+  }
+  .setting-title {
+    font-size: 15.5px;
+  }
+  .setting-desc {
+    display: none;
+  }
+  .setting-ctl {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .setting-ctl .scan-key {
+    font-size: 13px;
+    min-height: 44px;
+    padding: 4px 4px;
+    flex-direction: column;
+    gap: 2px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  .toggle-sw {
+    width: 40px;
+    height: 22px;
+  }
+  .toggle-sw::after {
+    width: 16px;
+    height: 16px;
+    top: 3px;
+    left: 3px;
+  }
+  .scan-key.is-toggle-on .toggle-sw::after {
+    transform: translateX(18px);
+  }
+  .toggle-state-text {
+    font-size: 11px;
+  }
+  .hl-dot {
+    width: 18px;
+    height: 18px;
+  }
+  .setting-val {
+    width: auto;
+    min-width: 74px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13.5px;
+  }
+  .meter i {
+    width: 11px;
+    height: 6px;
+  }
+  .settings-nav-row,
+  .phrase-nav-row,
+  .help-nav-row {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-nav-row .scan-key,
+  .phrase-nav-row .scan-key,
+  .help-nav-row .scan-key {
+    min-height: 44px;
+    font-size: 14px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .phrase-layout {
+    flex: none;
+    gap: 6px;
+  }
+  .phrase-emergency-row {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .phrase-emergency-row .scan-key {
+    min-height: 46px;
+    font-size: 13.5px;
+    white-space: normal;
+    line-height: 1.2;
+  }
+  .phrase-board-grid {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 6px;
+  }
+  .phrase-cat-col {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+  }
+  .phrase-cat-col .scan-key {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 2px 2px;
+  }
+  .phrase-tiles-col {
+    flex: none;
+    gap: 5px;
+  }
+  .phrase-tiles-col .scan-row--phrases {
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .phrase-tiles-col .scan-key {
+    min-height: 44px;
+    font-size: 16px;
+    padding: 6px 10px;
+  }
+}

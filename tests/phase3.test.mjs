@@ -13,7 +13,12 @@ import {
 import { buildDocxBytes, buildDocumentXml } from "../js/export_docx.js";
 import { layoutRichTextLines, buildPdfFromJpegPages } from "../js/export_pdf.js";
 import { Editor } from "../js/editor.js";
-import { buildWriteRecoveryRow, buildFormatMenuRows, buildAdaptiveMenuRows } from "../js/layout.js";
+import {
+  buildWriteRecoveryRow,
+  buildMoreActionsRows,
+  buildFormatMenuRows,
+  buildAdaptiveMenuRows,
+} from "../js/layout.js";
 
 function run(name, fn) {
   try {
@@ -221,13 +226,22 @@ run("export_pdf wraps rich lines and emits valid multi-page PDF 1.4 xref binary"
   }
 });
 
-/* 5. Phase 3 Layout Rows */
-run("Phase 3 layout builders expose Format, PDF, Word, and Adaptive controls in Menu", () => {
+/* 5. Phase 3 Layout Rows (unified 10-item action row + আরও কাজ overlay) */
+run("Phase 3 layout builders expose Format, PDF, Word, Clear, and Adaptive controls cleanly", () => {
   const row6 = buildWriteRecoveryRow(1);
+  assert.equal(row6.length, 10);
   assert.deepEqual(
-    row6.map((k) => k.cmd),
-    ["undo", "clear_prompt", "pause"]
+    row6.map((k) => k.cmd || k.output),
+    ["space", "।", "?", "speak", "backspace", "undo", "page2", "navigate", "pause", "more_actions"]
   );
+  const more = buildMoreActionsRows().flat().map((k) => k.cmd);
+  assert.equal(more.includes("clear_prompt"), true);
+  assert.equal(more.includes("menu"), true);
+  assert.equal(more.includes("export_pdf"), true);
+  assert.equal(more.includes("export_docx"), true);
+  assert.equal(more.includes("format_menu"), true);
+  assert.equal(more.includes("adaptive_menu"), true);
+  assert.equal(more.includes("quick_call"), true);
   const fmt = buildFormatMenuRows({ bold: true, italic: false, underline: true });
   assert.equal(fmt.length, 2);
   assert.match(fmt[0][0].display, /চালু/);
