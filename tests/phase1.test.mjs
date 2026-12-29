@@ -66,14 +66,23 @@ run("Inventory matches Section 6.7 exact counts & NFC normalization", () => {
   assert.equal(w1[6].some((k) => k.cmd === "undo"), true);
   assert.equal(w1[6].some((k) => k.cmd === "more_actions"), true);
 
-  const menu = buildMenuRows();
-  assert.equal(menu.length, 2);
-  assert.equal(menu[0].length, 5);
-  assert.equal(menu[1].some((k) => k.cmd === "export_pdf"), true);
-  assert.equal(menu[1].some((k) => k.cmd === "export_docx"), true);
-  assert.equal(menu[1].some((k) => k.cmd === "format_menu"), true);
-  assert.equal(menu[1].some((k) => k.cmd === "adaptive_menu"), true);
-  assert.equal(menu[1].some((k) => k.cmd === "quick_call"), true);
+  const menuWrite = buildMenuRows("write");
+  assert.equal(menuWrite.length, 3);
+  assert.equal(menuWrite[0].length, 5);
+  assert.equal(menuWrite[1].some((k) => k.cmd === "export_pdf"), true);
+  assert.equal(menuWrite[1].some((k) => k.cmd === "export_docx"), true);
+  assert.equal(menuWrite[1].some((k) => k.cmd === "format_menu"), true);
+  assert.equal(menuWrite[1].some((k) => k.cmd === "adaptive_menu"), true);
+  assert.equal(menuWrite[2].some((k) => k.cmd === "quick_call"), true);
+
+  // Outside Write (e.g. Settings), PDF/Word/Format are hidden for a calm unclipped menu
+  const menuSettings = buildMenuRows("settings");
+  assert.equal(menuSettings.length, 2);
+  assert.equal(menuSettings[0].length, 5);
+  assert.equal(menuSettings[1].some((k) => k.cmd === "export_pdf"), false);
+  assert.equal(menuSettings[1].some((k) => k.cmd === "export_docx"), false);
+  assert.equal(menuSettings[1].some((k) => k.cmd === "format_menu"), false);
+  assert.equal(menuSettings[1].some((k) => k.cmd === "quick_call"), true);
 
   const confirm = buildClearConfirmRows();
   assert.equal(confirm[0][0].cmd, "cancel_clear");

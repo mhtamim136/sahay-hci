@@ -66,10 +66,37 @@
         </div>
 
         <div class="top-header-right">
-          <button id="btn-auth-header" class="top-btn" type="button" tabindex="-1" title="Google অ্যাকাউন্ট ও ডেটা সেটিংস খুলুন">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
-            <span>Google দিয়ে লগইন</span>
-          </button>
+          <div id="auth-anchor" class="auth-anchor">
+            <button id="btn-auth-header" class="top-btn" type="button" tabindex="-1" title="Google দিয়ে সরাসরি লগইন করুন">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
+              <span>Google দিয়ে লগইন</span>
+            </button>
+
+            <div id="account-popover" class="account-popover is-hidden" role="dialog" aria-label="অ্যাকাউন্ট তথ্য">
+              <div class="acct-pop-head">
+                <div id="acct-pop-avatar" class="acct-pop-avatar" aria-hidden="true">গ</div>
+                <div class="acct-pop-meta">
+                  <strong id="acct-pop-name" class="acct-pop-name">Google অ্যাকাউন্ট</strong>
+                  <span id="acct-pop-email" class="acct-pop-email"></span>
+                </div>
+              </div>
+              <div id="acct-pop-status" class="acct-pop-status">সিঙ্ক চালু · শেখা শব্দ: ০ · জোড়া: ০</div>
+              <div class="acct-pop-actions">
+                <button id="btn-pop-sync" class="acct-pop-item" type="button">এখন সিঙ্ক করুন</button>
+                <button id="btn-pop-settings" class="acct-pop-item" type="button">সেটিংসে অ্যাকাউন্ট দেখুন</button>
+                <div class="acct-pop-divider" aria-hidden="true"></div>
+                <button id="btn-pop-clear" class="acct-pop-item acct-pop-item--danger" type="button">আমার ডেটা ও হিস্ট্রি মুছুন</button>
+                <div id="acct-pop-confirm" class="acct-pop-confirm is-hidden">
+                  <p>শুধু <strong>আপনার অ্যাকাউন্টের</strong> শেখা শব্দ, শব্দের জোড়া, লগ, লেখা ও ক্লাউড ডেটা মুছে যাবে। অন্য কারো ডেটা প্রভাবিত হবে না।</p>
+                  <div class="acct-pop-confirm-btns">
+                    <button id="btn-pop-clear-cancel" class="btn-utility" type="button">না, রাখুন</button>
+                    <button id="btn-pop-clear-confirm" class="btn-utility btn-utility--danger" type="button">হ্যাঁ, মুছুন</button>
+                  </div>
+                </div>
+                <button id="btn-pop-logout" class="acct-pop-item" type="button">লগআউট</button>
+              </div>
+            </div>
+          </div>
           <button id="btn-fullscreen" class="top-btn top-btn--icon" type="button" tabindex="-1" aria-label="পূর্ণ স্ক্রিন" title="পূর্ণ স্ক্রিন চালু বা বন্ধ করুন">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
           </button>
@@ -194,214 +221,329 @@
       <section id="view-settings" class="view-panel" aria-label="সেটিংস">
         <div id="settings-scan-rows" class="patient-settings-rows"></div>
 
-        <!-- Caregiver Settings (Hidden in Patient mode, clean single-border shell without nested boxes) -->
+        <!-- Caregiver Settings (Hidden in Patient mode — calm editorial underline-tab sheet) -->
         <div class="cg-settings-shell caregiver-only">
           <div class="cg-shell-header">
-            <h2 class="cg-shell-title">পরিচর্যাকারীর সেটিংস</h2>
-            <span class="cg-shell-hint">মাউস বা টাচ দিয়ে সাজান · সব পরিবর্তন স্বয়ংক্রিয়ভাবে সংরক্ষিত থাকে</span>
+            <div>
+              <h2 class="cg-shell-title">পরিচর্যাকারীর সেটিংস</h2>
+              <p class="cg-shell-hint">মাউস বা টাচ দিয়ে সাজান · পরিবর্তনগুলো সাথে সাথে সেভ হয়</p>
+            </div>
           </div>
 
-          <div class="cg-shell-body">
-            <nav class="cg-sidebar" aria-label="পরিচর্যাকারী সেটিংস বিভাগ" role="tablist">
-              <button class="cg-tab is-active" type="button" role="tab" aria-selected="true" data-cg-tab="patient">রোগী ও সুইচ</button>
-              <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="appearance">দেখা</button>
-              <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="audio">ভয়েস ও শব্দ</button>
-              <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="keyboard">কিবোর্ড</button>
-              <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="account">অ্যাকাউন্ট ও ডেটা</button>
-            </nav>
+          <nav class="cg-tabbar" aria-label="পরিচর্যাকারী সেটিংস বিভাগ" role="tablist">
+            <button class="cg-tab is-active" type="button" role="tab" aria-selected="true" data-cg-tab="patient">রোগী ও সুইচ</button>
+            <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="appearance">দেখা</button>
+            <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="audio">ভয়েস ও শব্দ</button>
+            <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="keyboard">কিবোর্ড</button>
+            <button class="cg-tab" type="button" role="tab" aria-selected="false" data-cg-tab="account">অ্যাকাউন্ট ও ডেটা</button>
+          </nav>
 
-            <div class="cg-tab-panels">
-              <!-- Tab 1: Patient & Switch -->
-              <div class="cg-tab-panel is-active" data-cg-panel="patient">
-                <div class="cg-section">
-                  <h3 class="cg-section-title">তৈরি প্রিসেট</h3>
-                  <div class="settings-preset-bar">
-                    <button class="btn-preset" type="button" data-preset="comfort">আরামদায়ক</button>
-                    <button class="btn-preset" type="button" data-preset="low_vision">কম দৃষ্টি</button>
-                    <button class="btn-preset" type="button" data-preset="fast">দ্রুত ব্যবহারকারী</button>
-                  </div>
+          <div class="cg-tab-panels">
+            <!-- Tab 1: Patient & Switch -->
+            <div class="cg-tab-panel is-active" data-cg-panel="patient">
+              <div class="cg-group">
+                <h3 class="cg-group-label">দ্রুত শুরু</h3>
+                <div class="settings-preset-bar">
+                  <button class="btn-preset" type="button" data-preset="comfort">
+                    <strong>আরামদায়ক</strong>
+                    <span>সহজ বোর্ড, শান্ত গতি</span>
+                  </button>
+                  <button class="btn-preset" type="button" data-preset="low_vision">
+                    <strong>কম দৃষ্টি</strong>
+                    <span>উচ্চ কনট্রাস্ট, বড় অক্ষর</span>
+                  </button>
+                  <button class="btn-preset" type="button" data-preset="fast">
+                    <strong>দ্রুত ব্যবহারকারী</strong>
+                    <span>সম্পূর্ণ বোর্ড, দ্রুত গতি</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="cg-group">
+                <h3 class="cg-group-label">সুইচ ও গতির সীমা</h3>
+                <div class="cg-row-list">
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>সুইচের ধরন</strong>
+                      <small>শুধু লগ ফাইলে চিহ্ন রাখার জন্য</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <select id="set-session-label" class="cg-select">
+                        <option value="hand">হাত</option>
+                        <option value="foot">পা (প্যাডেল)</option>
+                      </select>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>বর্তমান স্ক্যান গতি</strong>
+                      <small>আলো এক ঘর থেকে পরের ঘরে যেতে সময়</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
+                      <span class="cg-val-pill"><span id="val-dwell">১০০০</span> ms</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>রোগীর সবচেয়ে দ্রুত সীমা</strong>
+                      <small>রোগী এর চেয়ে বেশি দ্রুত করতে পারবে না</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-min-dwell" class="cg-range" type="range" min="500" max="2000" step="100" />
+                      <span class="cg-val-pill"><span id="val-min-dwell">৮০০</span> ms</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>রোগীর সবচেয়ে ধীর সীমা</strong>
+                      <small>রোগী এর চেয়ে বেশি ধীর করতে পারবে না</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-max-dwell" class="cg-range" type="range" min="1000" max="3000" step="100" />
+                      <span class="cg-val-pill"><span id="val-max-dwell">২৫০০</span> ms</span>
+                    </span>
+                  </label>
                 </div>
 
-                <div class="cg-section">
-                  <h3 class="cg-section-title">সুইচ ও গতির সীমা</h3>
-                  <div class="cg-fields-2col">
-                    <label class="ctrl-item">
-                      <span>সুইচ (শুধু লগ)</span>
-                      <select id="set-session-label" class="cg-select">
-                        <option value="hand">হাত (Hand switch)</option>
-                        <option value="foot">পা (Foot pedal)</option>
-                      </select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>স্ক্যান গতি (<span id="val-dwell">১০০০</span> ms)</span>
-                      <input id="set-dwell" class="cg-range" type="range" min="500" max="3000" step="100" />
-                    </label>
-                    <label class="ctrl-item">
-                      <span>রোগীর সবচেয়ে দ্রুত গতি (<span id="val-min-dwell">৮০০</span> ms)</span>
-                      <input id="set-min-dwell" class="cg-range" type="range" min="500" max="2000" step="100" />
-                    </label>
-                    <label class="ctrl-item">
-                      <span>রোগীর সবচেয়ে ধীর গতি (<span id="val-max-dwell">২৫০০</span> ms)</span>
-                      <input id="set-max-dwell" class="cg-range" type="range" min="1000" max="3000" step="100" />
-                    </label>
+                <div class="cg-inline-tools">
+                  <button id="btn-cg-adaptive" class="btn-utility" type="button">বেসলাইন ও স্বয়ংক্রিয় গতি</button>
+                  <button id="btn-cg-test-switch" class="btn-utility" type="button">সুইচ পরীক্ষা</button>
+                  <span id="switch-test-badge" class="cg-subtle-meta">সুইচ পরীক্ষা: ০ বার</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Appearance -->
+            <div class="cg-tab-panel" data-cg-panel="appearance">
+              <div class="cg-group">
+                <h3 class="cg-group-label">লাইভ নমুনা</h3>
+                <div class="preview-grid">
+                  <div class="preview-card">
+                    <span class="preview-label">কিবোর্ড · <span id="lbl-kbd-font-meta"></span></span>
+                    <div id="preview-kbd-sample" class="preview-kbd-sample">ক খ গ ঘ ঙ চ ছ জ ঝ ঞ</div>
                   </div>
-                  <div class="cg-action-strip">
-                    <button id="btn-cg-adaptive" class="btn-utility" type="button">বেসলাইন ও স্বয়ংক্রিয় গতি</button>
-                    <button id="btn-cg-test-switch" class="btn-utility" type="button">সুইচ পরীক্ষা</button>
-                    <span id="switch-test-badge" class="status-pill">সুইচ পরীক্ষা: ০ বার</span>
+                  <div class="preview-card">
+                    <span class="preview-label">লেখার ঘর · <span id="lbl-editor-font-meta"></span></span>
+                    <div id="preview-editor-sample" class="preview-editor-sample">আমি পানি খাবো — ক্ষুধা লেগেছে, আঁকা ও পড়া।</div>
                   </div>
                 </div>
               </div>
 
-              <!-- Tab 2: Appearance -->
-              <div class="cg-tab-panel" data-cg-panel="appearance">
-                <div class="cg-section">
-                  <h3 class="cg-section-title">অক্ষরের লাইভ প্রিভিউ</h3>
-                  <div class="preview-grid">
-                    <div class="preview-card">
-                      <span class="preview-label">কিবোর্ড (<span id="lbl-kbd-font-meta"></span>)</span>
-                      <div id="preview-kbd-sample" class="preview-kbd-sample">ক খ গ ঘ ঙ চ ছ জ ঝ ঞ</div>
-                    </div>
-                    <div class="preview-card">
-                      <span class="preview-label">লেখার ঘর (<span id="lbl-editor-font-meta"></span>)</span>
-                      <div id="preview-editor-sample" class="preview-editor-sample">আমি পানি খাবো — ক্ষুধা লেগেছে, আঁকা ও পড়া।</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="cg-section">
-                  <h3 class="cg-section-title">থিম, ফন্ট ও হাইলাইট</h3>
-                  <div class="cg-fields-2col">
-                    <label class="ctrl-item">
-                      <span>রঙের থিম</span>
+              <div class="cg-group">
+                <h3 class="cg-group-label">থিম, ফন্ট ও হাইলাইট</h3>
+                <div class="cg-row-list">
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>রঙের থিম</strong>
+                      <small>দিনে হালকা বা রাতে শান্ত গাঢ় পর্দা</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-app-theme" class="cg-select">
                         <option value="day">দিন (ডিফল্ট)</option>
                         <option value="cream">ক্রিম</option>
                         <option value="dark">রাত (ডার্ক স্লেট)</option>
                         <option value="contrast">উচ্চ কনট্রাস্ট</option>
                       </select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>হাইলাইট রঙ ও বর্ডার</span>
-                      <div class="ctrl-inline-pair">
-                        <select id="set-hl-theme" class="cg-select">
-                          <option value="amber">হলুদ</option>
-                          <option value="cyan">নীল</option>
-                          <option value="coral">কমলা</option>
-                        </select>
-                        <select id="set-hl-size" class="cg-select">
-                          <option value="normal">সাধারণ (৩px)</option>
-                          <option value="thick">পুরু (৪px)</option>
-                          <option value="extra">অতিরিক্ত (৬px)</option>
-                        </select>
-                      </div>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>কিবোর্ড ফন্ট</span>
-                      <select id="set-kbd-font" class="cg-select"></select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>কিবোর্ড আকার (<span id="val-kbd-size">৪০</span>px)</span>
-                      <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
-                    </label>
-                    <label class="ctrl-item">
-                      <span>লেখার ফন্ট</span>
-                      <select id="set-editor-font" class="cg-select"></select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>লেখার আকার (<span id="val-editor-size">৩৬</span>px)</span>
-                      <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
-                    </label>
+                    </span>
+                  </label>
+
+                  <div class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>হাইলাইট রঙ ও বর্ডার</strong>
+                      <small>স্ক্যানিংয়ের সময় সারি ও ঘর কীভাবে দেখাবে</small>
+                    </span>
+                    <span class="cg-row-ctl ctrl-inline-pair">
+                      <select id="set-hl-theme" class="cg-select">
+                        <option value="amber">হলুদ</option>
+                        <option value="cyan">নীল</option>
+                        <option value="coral">কমলা</option>
+                      </select>
+                      <select id="set-hl-size" class="cg-select">
+                        <option value="normal">সাধারণ (৩px)</option>
+                        <option value="thick">পুরু (৪px)</option>
+                        <option value="extra">অতিরিক্ত (৬px)</option>
+                      </select>
+                    </span>
                   </div>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>কিবোর্ড ফন্ট</strong>
+                      <small>বাটনের বাংলা অক্ষরের ধরন</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <select id="set-kbd-font" class="cg-select"></select>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>কিবোর্ড অক্ষরের আকার</strong>
+                      <small>দূর থেকে পড়তে বড় রাখুন</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-kbd-size" class="cg-range" type="range" min="18" max="44" step="2" />
+                      <span class="cg-val-pill"><span id="val-kbd-size">৪০</span>px</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>লেখার ঘরের ফন্ট</strong>
+                      <small>উপরে যা লেখা হচ্ছে তার ধরন</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <select id="set-editor-font" class="cg-select"></select>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>লেখার ঘরের আকার</strong>
+                      <small>উপরের বাক্যের অক্ষরের মাপ</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-editor-size" class="cg-range" type="range" min="18" max="48" step="2" />
+                      <span class="cg-val-pill"><span id="val-editor-size">৩৬</span>px</span>
+                    </span>
+                  </label>
                 </div>
               </div>
+            </div>
 
-              <!-- Tab 3: Audio & Voice -->
-              <div class="cg-tab-panel" data-cg-panel="audio">
-                <div class="cg-section">
-                  <h3 class="cg-section-title">ভয়েস ও শব্দ</h3>
-                  <div class="cg-fields-2col">
-                    <label class="ctrl-item">
-                      <span>বিপ শব্দ</span>
+            <!-- Tab 3: Audio & Voice -->
+            <div class="cg-tab-panel" data-cg-panel="audio">
+              <div class="cg-group">
+                <h3 class="cg-group-label">ভয়েস ও শব্দ</h3>
+                <div class="cg-row-list">
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>বিপ শব্দ</strong>
+                      <small>সুইচ চাপলে হালকা নিশ্চিতকরণ শব্দ</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-sound-feedback" class="cg-select">
                         <option value="false">বন্ধ</option>
                         <option value="true">চালু (হালকা বিপ)</option>
                       </select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>শব্দ শেষে পড়ে শোনাবে</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>শব্দ শেষে পড়ে শোনাবে</strong>
+                      <small>একটি শব্দ শেষ হলেই স্বয়ংক্রিয়ভাবে বলবে</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-auto-speak" class="cg-select">
                         <option value="false">বন্ধ (শুধু ‘বলুন’ চাপলে)</option>
-                        <option value="true">চালু (প্রতিটি শব্দ শেষে বলবে)</option>
+                        <option value="true">চালু (প্রতিটি শব্দ শেষে)</option>
                       </select>
-                    </label>
-                    <label class="ctrl-item cg-span-2">
-                      <span>বাংলা ভয়েস (TTS)</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>বাংলা ভয়েস</strong>
+                      <small>ব্রাউজারে থাকা সেরা বাংলা কণ্ঠ বাছুন</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-voice" class="cg-select"></select>
-                    </label>
-                  </div>
-                  <div class="cg-action-strip">
-                    <button id="btn-cg-test-voice" class="btn-utility" type="button">ভয়েস পরীক্ষা করুন</button>
-                  </div>
+                    </span>
+                  </label>
+                </div>
+                <div class="cg-inline-tools">
+                  <button id="btn-cg-test-voice" class="btn-utility" type="button">ভয়েস পরীক্ষা করুন</button>
                 </div>
               </div>
+            </div>
 
-              <!-- Tab 4: Keyboard -->
-              <div class="cg-tab-panel" data-cg-panel="keyboard">
-                <div class="cg-section">
-                  <h3 class="cg-section-title">কিবোর্ড বিন্যাস ও বোর্ড মোড</h3>
-                  <div class="cg-fields-2col">
-                    <label class="ctrl-item">
-                      <span>কিবোর্ড বিন্যাস</span>
+            <!-- Tab 4: Keyboard -->
+            <div class="cg-tab-panel" data-cg-panel="keyboard">
+              <div class="cg-group">
+                <h3 class="cg-group-label">বিন্যাস ও বোর্ড</h3>
+                <div class="cg-row-list">
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>কিবোর্ড বিন্যাস</strong>
+                      <small>বেশি ব্যবহৃত বর্ণ আগে অথবা অ-আ-ই ক্রমে</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-write-layout" class="cg-select">
-                        <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম — ডিফল্ট)</option>
-                        <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই… ক খ গ)</option>
+                        <option value="frequency">ফ্রিকোয়েন্সি (দ্রুততম)</option>
+                        <option value="alphabetical">বর্ণানুক্রমিক (অ আ ই…)</option>
                       </select>
-                    </label>
-                    <label class="ctrl-item">
-                      <span>বোর্ড মোড</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>বোর্ড মোড</strong>
+                      <small>সম্পূর্ণ সুবিধা বা সহজ বেডসাইড বিন্যাস</small>
+                    </span>
+                    <span class="cg-row-ctl">
                       <select id="set-board-mode" class="cg-select">
                         <option value="full">সম্পূর্ণ (ডিফল্ট)</option>
                         <option value="simple">সহজ বেডসাইড</option>
                       </select>
-                    </label>
-                  </div>
-                  <p class="cg-note">জরুরি <strong>ডাকুন</strong> বাটন এখন সব পাতাতেই (লিখুন, ফ্রেজ, অনুশীলন, সেটিংস, সাহায্য ও মেনু) সারির শেষে লাল ঘণ্টাসহ স্থির থাকে। ‘সব মুছুন’ ও ‘মেনু’ এখন ‘আরও কাজ’-এ রাখা হয়েছে।</p>
+                    </span>
+                  </label>
                 </div>
+                <p class="cg-helper-copy">জরুরি <strong>ডাকুন</strong> বাটন সব পাতাতেই সারির শেষে লাল ঘণ্টাসহ স্থির থাকে। ‘সব মুছুন’ ও লেখা সেভ করার অপশন ‘আরও কাজ’-এ রাখা হয়েছে।</p>
               </div>
+            </div>
 
-              <!-- Tab 5: Account & Data -->
-              <div class="cg-tab-panel" data-cg-panel="account">
-                <div id="account-sync-card" class="cg-section">
-                  <div class="account-title-row">
+            <!-- Tab 5: Account & Data -->
+            <div class="cg-tab-panel" data-cg-panel="account">
+              <div id="account-sync-card" class="cg-group">
+                <div class="account-profile-row">
+                  <div id="account-avatar-lg" class="acct-pop-avatar" aria-hidden="true">গ</div>
+                  <div class="account-profile-meta">
                     <strong id="account-status-title">অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)</strong>
-                    <span id="personal-model-badge" class="status-pill">শেখা শব্দ: ০ · জোড়া: ০</span>
+                    <span id="personal-model-badge" class="cg-subtle-meta">শেখা শব্দ: ০ · জোড়া: ০</span>
                   </div>
-                  <p id="account-status-desc" class="cg-note">
-                    লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। <strong>ক্লাউড সিঙ্ক:</strong> Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না।
-                  </p>
-                  <div class="cg-action-strip">
+                  <div class="account-profile-btns">
                     <button id="btn-google-login" class="btn-primary" type="button" tabindex="-1">Google দিয়ে লগইন</button>
                     <button id="btn-cloud-sync" class="btn-utility is-hidden" type="button" tabindex="-1">এখন সিঙ্ক করুন</button>
                     <button id="btn-google-logout" class="btn-utility is-hidden" type="button" tabindex="-1">লগআউট</button>
                   </div>
                 </div>
+                <p id="account-status-desc" class="cg-helper-copy">
+                  লগইন না করলেও সবকিছু স্বাভাবিকভাবে চলে। Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না।
+                </p>
+              </div>
 
-                <div class="cg-section">
-                  <h3 class="cg-section-title">অনলাইন AI পরামর্শ (ঐচ্ছিক) ও ডেটা</h3>
-                  <label class="ctrl-item">
-                    <span>Gemini AI পরবর্তী শব্দ পরামর্শ (ডিফল্ট: বন্ধ)</span>
-                    <select id="set-gemini-enabled" class="cg-select">
-                      <option value="false">বন্ধ — শুধু স্থানীয় ও আপনার শেখা পরামর্শ (প্রস্তাবিত)</option>
-                      <option value="true">চালু — শেষ ৩টি বাংলা শব্দ অনলাইনে Google Gemini-তে যাবে</option>
-                    </select>
+              <div class="cg-group">
+                <h3 class="cg-group-label">AI ও ডেটা</h3>
+                <div class="cg-row-list">
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>অনলাইন AI পরামর্শ (Gemini)</strong>
+                      <small>ডিফল্ট বন্ধ; চালু করলে শেষ ৩টি বাংলা শব্দ অনলাইনে যায়</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <select id="set-gemini-enabled" class="cg-select">
+                        <option value="false">বন্ধ (প্রস্তাবিত)</option>
+                        <option value="true">চালু (শেষ ৩টি শব্দ পাঠাবে)</option>
+                      </select>
+                    </span>
                   </label>
-                  <p class="cg-note">
-                    <strong>Gemini গোপনীয়তা নোট (সিঙ্ক থেকে আলাদা):</strong> Gemini ডিফল্ট বন্ধ থাকে। চালু করলে শেষ ৩টি বাংলা শব্দ Google Gemini-তে পাঠানো হয় — ছোট বাক্যে তা প্রায় পুরো বাক্যই হতে পারে। বন্ধ থাকলেও স্থানীয় ও আপনার শেখা (bigram) পরামর্শ পুরোপুরি কাজ করবে।
-                  </p>
-                  <div class="cg-action-strip">
-                    <button id="btn-export-csv" class="btn-utility" type="button">CSV লগ ডাউনলোড (<span id="log-count">০</span>)</button>
-                    <button id="btn-fullscreen-settings" class="btn-utility" type="button" tabindex="-1">পূর্ণ স্ক্রিন</button>
+                </div>
+                <p class="cg-helper-copy">ছোট বাক্যে শেষ ৩টি শব্দ প্রায় পুরো বাক্যও হতে পারে। বন্ধ থাকলেও স্থানীয় ও আপনার শেখা পরামর্শ পুরোপুরি কাজ করবে।</p>
+                <div class="cg-inline-tools">
+                  <button id="btn-export-csv" class="btn-utility" type="button">CSV লগ ডাউনলোড (<span id="log-count">০</span>)</button>
+                  <button id="btn-fullscreen-settings" class="btn-utility" type="button" tabindex="-1">পূর্ণ স্ক্রিন</button>
+                  <button id="btn-clear-my-data" class="btn-utility btn-utility--danger" type="button" tabindex="-1">আমার ডেটা ও হিস্ট্রি মুছুন</button>
+                </div>
+                <div id="cg-clear-confirm" class="acct-pop-confirm is-hidden">
+                  <p>শুধু <strong>আপনার অ্যাকাউন্টের</strong> শেখা শব্দ, শব্দের জোড়া, লগ, লেখা ও ক্লাউড ডেটা মুছে যাবে। অন্য কারো ডেটা প্রভাবিত হবে না।</p>
+                  <div class="acct-pop-confirm-btns">
+                    <button id="btn-cg-clear-cancel" class="btn-utility" type="button">না, রাখুন</button>
+                    <button id="btn-cg-clear-confirm" class="btn-utility btn-utility--danger" type="button">হ্যাঁ, মুছুন</button>
                   </div>
                 </div>
               </div>

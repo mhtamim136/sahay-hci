@@ -48,6 +48,7 @@ import { Logger } from "./logger.js";
 import { Scanner } from "./scanner.js";
 import { loadLexicon, suggestLocal, mergeSuggestions } from "./predictor.js";
 import {
+  createEmptyModel,
   loadPersonalModel,
   savePersonalModel,
   loadPendingDelta,
@@ -68,6 +69,7 @@ import {
   pushUserSettings,
   pushUserPhrases,
   flushNgramDeltas,
+  clearUserCloudData,
   formatFirebaseErrorBn,
 } from "./firebase_sync.js";
 import { BanglaTTS } from "./tts.js";
@@ -173,7 +175,20 @@ const dom = {
   statusTts: document.getElementById("status-tts"),
   statusSwitchLabel: document.getElementById("status-switch-label"),
   statusAdaptive: document.getElementById("status-adaptive"),
+  authAnchor: document.getElementById("auth-anchor"),
   btnAuthHeader: document.getElementById("btn-auth-header"),
+  accountPopover: document.getElementById("account-popover"),
+  acctPopAvatar: document.getElementById("acct-pop-avatar"),
+  acctPopName: document.getElementById("acct-pop-name"),
+  acctPopEmail: document.getElementById("acct-pop-email"),
+  acctPopStatus: document.getElementById("acct-pop-status"),
+  btnPopSync: document.getElementById("btn-pop-sync"),
+  btnPopSettings: document.getElementById("btn-pop-settings"),
+  btnPopClear: document.getElementById("btn-pop-clear"),
+  acctPopConfirm: document.getElementById("acct-pop-confirm"),
+  btnPopClearCancel: document.getElementById("btn-pop-clear-cancel"),
+  btnPopClearConfirm: document.getElementById("btn-pop-clear-confirm"),
+  btnPopLogout: document.getElementById("btn-pop-logout"),
   btnFullscreen: document.getElementById("btn-fullscreen"),
   btnFullscreenSettings: document.getElementById("btn-fullscreen-settings"),
   btnCaregiverToggle: document.getElementById("btn-caregiver-toggle"),
@@ -265,12 +280,17 @@ const dom = {
   btnCgAdaptive: document.getElementById("btn-cg-adaptive"),
   btnCgTestSwitch: document.getElementById("btn-cg-test-switch"),
   btnCgTestVoice: document.getElementById("btn-cg-test-voice"),
+  accountAvatarLg: document.getElementById("account-avatar-lg"),
   accountStatusTitle: document.getElementById("account-status-title"),
   accountStatusDesc: document.getElementById("account-status-desc"),
   personalModelBadge: document.getElementById("personal-model-badge"),
   btnGoogleLogin: document.getElementById("btn-google-login"),
   btnCloudSync: document.getElementById("btn-cloud-sync"),
   btnGoogleLogout: document.getElementById("btn-google-logout"),
+  btnClearMyData: document.getElementById("btn-clear-my-data"),
+  cgClearConfirm: document.getElementById("cg-clear-confirm"),
+  btnCgClearCancel: document.getElementById("btn-cg-clear-cancel"),
+  btnCgClearConfirm: document.getElementById("btn-cg-clear-confirm"),
   // Help & Guide DOM
   helpScanRows: document.getElementById("help-scan-rows"),
   btnReplayGuide: document.getElementById("btn-replay-guide"),
@@ -773,23 +793,69 @@ function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {
   }
 }
 
+function getUserInitial(user) {
+  const src = String(user?.displayName || user?.email || "গ").trim();
+  return src ? src[0].toUpperCase() : "গ";
+}
+
+function isAccountPopoverOpen() {
+  return Boolean(dom.accountPopover && !dom.accountPopover.classList.contains("is-hidden"));
+}
+
+function closeAccountPopover({ resumeScan = false } = {}) {
+  if (!isAccountPopoverOpen()) return;
+  dom.accountPopover.classList.add("is-hidden");
+  dom.acctPopConfirm?.classList.add("is-hidden");
+  if (resumeScan && !caregiverMode && !activeOverlay && !isWelcomeGuideVisible() && !isMobileNoticeVisible()) {
+    getActiveScanner()?.resume();
+  }
+}
+
+function openAccountPopover() {
+  if (!currentUser || !dom.accountPopover) return;
+  dom.acctPopConfirm?.classList.add("is-hidden");
+  dom.accountPopover.classList.remove("is-hidden");
+  if (!caregiverMode) getActiveScanner()?.pause("account_popover");
+}
+
 // Cloud Sync & Gemini AI (strict opt-in, counts only)
 function updateAccountUI(statusMsg = "", isError = false) {
+  const wc = Object.keys(personalModel.words || {}).length;
+  const bc = Object.keys(personalModel.bigrams || {}).length;
+  const initial = currentUser ? getUserInitial(currentUser) : "গ";
+
   if (dom.btnAuthHeader) {
     if (currentUser) {
-      const shortName = (currentUser.displayName || currentUser.email || "লগইন").split(/\s+/)[0].slice(0, 12);
+      const shortName = (currentUser.displayName || currentUser.email || "অ্যাকাউন্ট").split(/\s+/)[0].slice(0, 12);
       dom.btnAuthHeader.classList.add("is-signed-in");
-      setInlineIconLabel(dom.btnAuthHeader, "check", `${shortName} · সিঙ্ক চালু`, 15);
-      dom.btnAuthHeader.title = `লগইন করা: ${currentUser.email || currentUser.displayName || ""}`;
+      dom.btnAuthHeader.textContent = "";
+      const chip = document.createElement("span");
+      chip.className = "auth-avatar-chip";
+      chip.textContent = initial;
+      chip.setAttribute("aria-hidden", "true");
+      const lbl = document.createElement("span");
+      lbl.textContent = shortName;
+      dom.btnAuthHeader.append(chip, lbl);
+      dom.btnAuthHeader.title = `${currentUser.displayName || ""} (${currentUser.email || ""})`;
     } else {
       dom.btnAuthHeader.classList.remove("is-signed-in");
       setInlineIconLabel(dom.btnAuthHeader, "user", "Google দিয়ে লগইন", 15);
-      dom.btnAuthHeader.title = "Google অ্যাকাউন্ট ও ডেটা সেটিংস খুলুন";
+      dom.btnAuthHeader.title = "Google দিয়ে সরাসরি লগইন করুন";
+      closeAccountPopover();
     }
   }
+  if (dom.acctPopAvatar) dom.acctPopAvatar.textContent = initial;
+  if (dom.acctPopName) dom.acctPopName.textContent = currentUser?.displayName || "Google অ্যাকাউন্ট";
+  if (dom.acctPopEmail) dom.acctPopEmail.textContent = currentUser?.email || "";
+  if (dom.acctPopStatus) {
+    dom.acctPopStatus.textContent = statusMsg
+      ? statusMsg
+      : `সিঙ্ক চালু · শেখা শব্দ: ${toBnDigits(wc)} · জোড়া: ${toBnDigits(bc)}`;
+  }
+  if (dom.accountAvatarLg) dom.accountAvatarLg.textContent = initial;
   if (dom.accountStatusTitle) {
     dom.accountStatusTitle.textContent = currentUser
-      ? `সিঙ্ক চালু: ${currentUser.displayName || currentUser.email || "Google অ্যাকাউন্ট"}`
+      ? `${currentUser.displayName || currentUser.email || "Google অ্যাকাউন্ট"}`
       : "অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)";
   }
   if (dom.accountStatusDesc) {
@@ -798,10 +864,10 @@ function updateAccountUI(statusMsg = "", isError = false) {
       dom.accountStatusDesc.textContent = statusMsg;
     } else if (currentUser) {
       dom.accountStatusDesc.textContent =
-        "ক্লাউড সিঙ্ক: শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হচ্ছে — পুরো বাক্য কখনোই সিঙ্ক হয় না।";
+        "ক্লাউড সিঙ্ক চালু — শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হচ্ছে। পুরো বাক্য কখনোই সিঙ্ক হয় না।";
     } else {
       dom.accountStatusDesc.textContent =
-        "লগইন না করলেও সব সুবিধা স্বাভাবিকভাবে চলে। ক্লাউড সিঙ্ক: Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না।";
+        "লগইন না করলেও সবকিছু স্বাভাবিকভাবে চলে। Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না।";
     }
   }
   dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(currentUser));
@@ -1890,6 +1956,10 @@ const writeScanner = new Scanner({
 });
 
 function openOverlay(kind) {
+  closeAccountPopover({ resumeScan: false });
+  [dom.overlayMenu, dom.overlayMore, dom.overlayPain, dom.overlayConfirm, dom.overlayFormat, dom.overlayAdaptive].forEach(
+    (el) => el?.classList.add("is-hidden")
+  );
   activeOverlay = kind;
   pendingOverlayRows = null;
   writeScanner.stop();
@@ -1904,7 +1974,7 @@ function openOverlay(kind) {
 
   let rows, container, backdrop;
   if (kind === "menu") {
-    rows = buildMenuRows(); container = dom.menuRows; backdrop = dom.overlayMenu;
+    rows = buildMenuRows(currentTab); container = dom.menuRows; backdrop = dom.overlayMenu;
   } else if (kind === "more") {
     rows = buildMoreActionsRows(); container = dom.moreRows; backdrop = dom.overlayMore;
   } else if (kind === "pain") {
@@ -2147,6 +2217,9 @@ function switchCaregiverTab(tabKey) {
 // Global USB HID Single-Switch Listener
 window.addEventListener("keydown", (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) return;
+  if (e.code === "Escape" && isAccountPopoverOpen()) {
+    e.preventDefault(); closeAccountPopover({ resumeScan: true }); return;
+  }
   if (e.code === "Escape" && isWelcomeGuideVisible()) {
     e.preventDefault(); dismissWelcomeGuide(); return;
   }
@@ -2360,33 +2433,130 @@ async function toggleFullscreen() {
 dom.btnFullscreen?.addEventListener("click", () => { toggleFullscreen(); dom.btnFullscreen.blur(); });
 dom.btnFullscreenSettings?.addEventListener("click", () => { toggleFullscreen(); dom.btnFullscreenSettings.blur(); });
 
-// Google Auth & Cloud Sync
+// Google Auth & Cloud Sync (direct popup login + inline account popover + clear my history)
+async function handleDirectGoogleLogin(triggerBtn) {
+  if (triggerBtn) triggerBtn.disabled = true;
+  if (triggerBtn === dom.btnAuthHeader && !currentUser) {
+    setInlineIconLabel(dom.btnAuthHeader, "user", "লগইন হচ্ছে…", 15);
+  }
+  try {
+    const res = await signInWithGoogle();
+    if (res?.redirected) {
+      updateAccountUI("Google লগইন পেজে নেওয়া হচ্ছে…");
+    } else if (res?.user) {
+      await syncAfterLogin(res.user);
+    }
+  } catch (err) {
+    const isCancel = String(err?.code || "").includes("popup-closed-by-user");
+    const msg = formatFirebaseErrorBn(err);
+    updateAccountUI(msg, !isCancel);
+    showFeedback(msg, !isCancel, { durationMs: 4000 });
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.blur();
+    }
+    if (triggerBtn === dom.btnAuthHeader && !currentUser) {
+      updateAccountUI();
+    }
+  }
+}
+
+async function handleClearMyData() {
+  clearTimeout(cloudSyncTimer);
+  clearTimeout(settingsSyncTimer);
+  clearTimeout(phrasesSyncTimer);
+
+  let cloudNote = "";
+  if (currentUser?.uid) {
+    try {
+      await clearUserCloudData(currentUser.uid);
+      cloudNote = " (ক্লাউড ও স্থানীয় উভয়)";
+    } catch {
+      cloudNote = " (স্থানীয় মুছেছে; ক্লাউড মুছতে ইন্টারনেট/অনুমতি লাগবে)";
+    }
+  }
+
+  personalModel = savePersonalModel(createEmptyModel());
+  pendingNgramDelta = savePendingDelta(createEmptyModel());
+  geminiCache.clear();
+  logger.clear();
+  updateLogCount();
+  editor.clearAll();
+  lastWriteWordPrev = "";
+  writeKarPage = 0;
+  renderEditor();
+  try {
+    phraseCategories = await resetDefaultPhrases();
+    if (currentTab === "phrases") rebuildPhraseBoard();
+  } catch {}
+
+  dom.acctPopConfirm?.classList.add("is-hidden");
+  dom.cgClearConfirm?.classList.add("is-hidden");
+  refreshSuggestions({ immediateRow0: true, immediateGrid: currentTab === "write" });
+  closeAccountPopover({ resumeScan: true });
+  updateAccountUI();
+  showFeedback(`শুধু আপনার ডেটা ও হিস্ট্রি মুছে ফেলা হয়েছে${cloudNote}।`, false, { icon: "check", durationMs: 4200 });
+}
+
 dom.btnAuthHeader?.addEventListener("pointerenter", () => preloadFirebase(), { passive: true });
-dom.btnAuthHeader?.addEventListener("click", () => {
-  preloadFirebase();
+dom.btnAuthHeader?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (currentUser) {
+    if (isAccountPopoverOpen()) closeAccountPopover({ resumeScan: true });
+    else openAccountPopover();
+    dom.btnAuthHeader.blur();
+    return;
+  }
+  handleDirectGoogleLogin(dom.btnAuthHeader);
+});
+
+document.addEventListener("click", (e) => {
+  if (!isAccountPopoverOpen()) return;
+  if (dom.authAnchor && !dom.authAnchor.contains(e.target)) {
+    closeAccountPopover({ resumeScan: true });
+  }
+});
+
+dom.btnPopSync?.addEventListener("click", async () => {
+  if (!currentUser) return;
+  dom.btnPopSync.disabled = true;
+  try {
+    await flushPendingNgramsNow();
+    await syncAfterLogin(currentUser);
+  } finally {
+    dom.btnPopSync.disabled = false;
+    closeAccountPopover({ resumeScan: true });
+  }
+});
+dom.btnPopSettings?.addEventListener("click", () => {
+  closeAccountPopover({ resumeScan: false });
   closeOverlay({ resumeWrite: false });
   switchTab("settings");
   switchCaregiverTab("account");
   if (!caregiverMode) setCaregiverMode(true);
-  dom.btnAuthHeader.blur();
 });
+dom.btnPopClear?.addEventListener("click", () => {
+  dom.acctPopConfirm?.classList.remove("is-hidden");
+});
+dom.btnPopClearCancel?.addEventListener("click", () => {
+  dom.acctPopConfirm?.classList.add("is-hidden");
+});
+dom.btnPopClearConfirm?.addEventListener("click", () => {
+  dom.btnPopClearConfirm.disabled = true;
+  handleClearMyData().finally(() => { dom.btnPopClearConfirm.disabled = false; });
+});
+dom.btnPopLogout?.addEventListener("click", async () => {
+  await flushPendingNgramsNow();
+  await signOutAccount();
+  currentUser = null;
+  closeAccountPopover({ resumeScan: true });
+  updateAccountUI();
+  showFeedback("লগআউট সম্পন্ন — অতিথি মোডে চলছে।");
+});
+
 dom.btnGoogleLogin?.addEventListener("pointerenter", () => preloadFirebase(), { passive: true });
-dom.btnGoogleLogin?.addEventListener("click", () => {
-  dom.btnGoogleLogin.disabled = true;
-  signInWithGoogle()
-    .then(async (res) => {
-      if (res?.redirected) updateAccountUI("Google লগইন পেজে নেওয়া হচ্ছে…");
-      else if (res?.user) await syncAfterLogin(res.user);
-    })
-    .catch((err) => {
-      const isCancel = String(err?.code || "").includes("popup-closed-by-user");
-      updateAccountUI(formatFirebaseErrorBn(err), !isCancel);
-    })
-    .finally(() => {
-      dom.btnGoogleLogin.disabled = false;
-      dom.btnGoogleLogin.blur();
-    });
-});
+dom.btnGoogleLogin?.addEventListener("click", () => handleDirectGoogleLogin(dom.btnGoogleLogin));
 dom.btnCloudSync?.addEventListener("click", async () => {
   if (!currentUser) return;
   dom.btnCloudSync.disabled = true;
@@ -2405,6 +2575,16 @@ dom.btnGoogleLogout?.addEventListener("click", async () => {
   updateAccountUI();
   showFeedback("লগআউট সম্পন্ন — অতিথি মোডে চলছে।");
   dom.btnGoogleLogout.blur();
+});
+dom.btnClearMyData?.addEventListener("click", () => {
+  dom.cgClearConfirm?.classList.remove("is-hidden");
+});
+dom.btnCgClearCancel?.addEventListener("click", () => {
+  dom.cgClearConfirm?.classList.add("is-hidden");
+});
+dom.btnCgClearConfirm?.addEventListener("click", () => {
+  dom.btnCgClearConfirm.disabled = true;
+  handleClearMyData().finally(() => { dom.btnCgClearConfirm.disabled = false; });
 });
 
 // Mobile Notice
@@ -2457,6 +2637,7 @@ async function initApp() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+  setTimeout(() => preloadFirebase(), 1200);
   checkRedirectLoginResult()
     .then((u) => { if (u) syncAfterLogin(u); })
     .catch((err) => updateAccountUI(formatFirebaseErrorBn(err), true));

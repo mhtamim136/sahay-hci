@@ -10,6 +10,8 @@ body[data-theme="cream"] {
   --ink: #1e1a14;
   --mute: #5e5346;
   --line: #d4c6b0;
+  --hairline: #e6dccb;
+  --surface-subtle: #f7f1e6;
   --acc: #0b5c63;
   --acc-ink: #ffffff;
   --acc-hover: #08484e;
@@ -37,6 +39,8 @@ body[data-theme="dark"] {
   --ink: #f0f3f6;
   --mute: #b4c0cc;
   --line: #35424f;
+  --hairline: #28333f;
+  --surface-subtle: #151d25;
   --acc: #6fd0ca;
   --acc-ink: #0f171c;
   --acc-hover: #90dfda;
@@ -98,6 +102,24 @@ body[data-theme="dark"] .scan-key--kar-dynamic .kar-hint {
   color: #d1dde8;
 }
 
+body[data-theme="dark"] .btn-utility--danger,
+body[data-theme="dark"] .acct-pop-item--danger {
+  color: #fca5a5;
+  border-color: #f87171;
+  background: rgba(192, 57, 47, 0.18);
+}
+
+body[data-theme="dark"] .acct-pop-item--danger {
+  background: transparent;
+  border-color: transparent;
+}
+
+body[data-theme="dark"] .btn-utility--danger:hover,
+body[data-theme="dark"] .acct-pop-item--danger:hover {
+  background: #991b1b;
+  color: #ffffff;
+}
+
 /* High Contrast (Severe Low Vision — fixed "আরও শব্দ" contrast box too!) */
 body[data-theme="contrast"] {
   --bg: #000000;
@@ -105,6 +127,8 @@ body[data-theme="contrast"] {
   --ink: #ffffff;
   --mute: #fef08a;
   --line: #a1a1aa;
+  --hairline: #3f3f46;
+  --surface-subtle: #141414;
   --acc: #5eead4;
   --acc-ink: #000000;
   --acc-hover: #99f6e4;
@@ -169,6 +193,13 @@ body[data-theme="contrast"] .state-banner--caregiver {
 body[data-theme="contrast"] .editor-placeholder,
 body[data-theme="contrast"] .smart-kar-placeholder {
   color: #fef08a;
+}
+
+body[data-theme="contrast"] .btn-utility--danger,
+body[data-theme="contrast"] .acct-pop-item--danger {
+  color: #fca5a5;
+  border-color: #f87171;
+  background: #2b0909;
 }
 
 /* Reduced motion: disable all transitions and keyframe animations */

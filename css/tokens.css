@@ -10,6 +10,8 @@ body[data-theme="day"] {
   --ink: #14202b;
   --mute: #55636f;
   --line: #cfd7de;
+  --hairline: #e2e8ee;
+  --surface-subtle: #f6f8fa;
   --acc: #0b5c63;
   --acc-ink: #ffffff;
   --acc-hover: #08484e;

@@ -344,15 +344,29 @@
   font-weight: 700;
 }
 
-/* Overlay scan rows sit inside auto-height modals — NEVER collapse to 0! */
+/* Overlay scan containers sit inside auto-height modals — NEVER collapse in Patient OR Caregiver mode! */
+.overlay-card .scan-rows {
+  flex: 0 0 auto;
+  min-height: auto;
+  gap: 10px;
+}
+
 .overlay-scan-row {
   flex: 0 0 auto;
-  min-height: 78px;
+  min-height: 76px;
+  padding: 6px;
+  gap: 8px;
 }
 
 .overlay-scan-row .scan-key {
-  min-height: 62px;
-  font-size: clamp(16px, 1.45vw, 22px);
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 60px;
+  font-size: clamp(15px, 1.35vw, 20px);
+  padding: 6px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Hover only when NOT actively scanned */

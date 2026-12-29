@@ -920,22 +920,35 @@ export function buildMoreActionsRows() {
 }
 
 /**
- * Global Menu overlay scan rows (Step 1.1: includes ডাকুন at end!).
+ * Global Menu overlay scan rows — contextual by current view!
+ * Outside Write, PDF/Word/Format are omitted so the menu stays calm, spacious, and unclipped.
  */
-export function buildMenuRows() {
+export function buildMenuRows(currentView = "write") {
+  const navRow = [
+    cmd("navigate", "লিখুন", { target: "write", role: "nav", icon: "edit" }),
+    cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "chat" }),
+    cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "target" }),
+    cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "sliders" }),
+    cmd("navigate", "সাহায্য", { target: "help", role: "nav", icon: "help" }),
+  ];
+  const controlRow = [
+    cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
+    cmd("close_menu", "ফিরুন", { role: "page", icon: "arrowLeft" }),
+    cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
+    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+  ];
+  if (currentView !== "write") {
+    return [navRow, controlRow];
+  }
   return [
+    navRow,
     [
-      cmd("navigate", "লিখুন", { target: "write", role: "nav", icon: "edit" }),
-      cmd("navigate", "ফ্রেজ", { target: "phrases", role: "nav", icon: "chat" }),
-      cmd("navigate", "অনুশীলন", { target: "practice", role: "nav", icon: "target" }),
-      cmd("navigate", "সেটিংস", { target: "settings", role: "nav", icon: "sliders" }),
-      cmd("navigate", "সাহায্য", { target: "help", role: "nav", icon: "help" }),
-    ],
-    [
-      cmd("export_pdf", "সেভ: PDF", { role: "export", icon: "fileText" }),
-      cmd("export_docx", "সেভ: Word", { role: "export", icon: "fileText" }),
+      cmd("export_pdf", "PDF", { role: "export", icon: "fileText" }),
+      cmd("export_docx", "Word", { role: "export", icon: "fileText" }),
       cmd("format_menu", "ফরম্যাট", { role: "format", icon: "edit" }),
       cmd("adaptive_menu", "গতি", { role: "nav", icon: "zap" }),
+    ],
+    [
       cmd("close_menu", "ফিরুন", { role: "page", icon: "arrowLeft" }),
       cmd("pause", "বিরতি", { role: "nav", icon: "pause" }),
       cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),

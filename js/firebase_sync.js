@@ -282,3 +282,19 @@ export async function pushMergedNgrams(uid, mergedModel) {
   });
   return clean;
 }
+
+/**
+ * Deletes ONLY the signed-in user's own cloud documents under users/{uid}/data/*.
+ * Never touches any other user's data.
+ */
+export async function clearUserCloudData(uid) {
+  if (!uid) return { deleted: false };
+  const { db, mods: m } = await ensureFirebase();
+  const fs = m.fsMod;
+  await Promise.all([
+    fs.deleteDoc(userDocRef(db, fs, uid, "settings")),
+    fs.deleteDoc(userDocRef(db, fs, uid, "phrases")),
+    fs.deleteDoc(userDocRef(db, fs, uid, "ngrams")),
+  ]);
+  return { deleted: true };
+}
