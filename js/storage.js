@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS = {
   soundFeedback: false,        // Optional gentle Web Audio click on switch press
   autoSpeakWord: false,        // Optional: automatically speak completed words in Write mode
   timeAwareEnabled: true,      // Feature 4: local time-of-day ordering for starters & phrases
+  painCancelSec: 4,            // Seconds to cancel mild/moderate pain alert before sending (0..10)
   geminiEnabled: false,        // Strict privacy opt-in: sends last 3 Bangla words online when enabled
   geminiConsentV: GEMINI_CONSENT_VERSION, // One-time migration flag so legacy true resets once only
   patientMinDwell: 800,        // Safe lower bound for patient switch speed controls
@@ -164,6 +165,7 @@ export function sanitizeSettings(raw) {
     soundFeedback: Boolean(raw.soundFeedback),
     autoSpeakWord: Boolean(raw.autoSpeakWord),
     timeAwareEnabled: raw.timeAwareEnabled === undefined ? true : Boolean(raw.timeAwareEnabled),
+    painCancelSec: clamp(raw.painCancelSec, 0, 10, DEFAULT_SETTINGS.painCancelSec),
     // One-time privacy migration: legacy saved geminiEnabled:true (missing geminiConsentV) resets to false
     geminiEnabled: hasCurrentConsent ? Boolean(raw.geminiEnabled) : false,
     geminiConsentV: GEMINI_CONSENT_VERSION,

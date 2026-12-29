@@ -300,25 +300,26 @@ body[data-theme="contrast"] .scan-key.scan-key--role-quick_pain {
   color: #ffffff;
 }
 
-/* Single-line compact editor in Patient mode so 8 rows fit 1280x600 without shrinking key fonts! */
+/* Single-line compact editor in Patient mode — keeps বাংলা ই-কার unclipped while fitting 1280x600! */
 body[data-mode="switch"] .editor-card {
-  min-height: 44px;
+  min-height: 54px;
   padding: 4px 14px;
   gap: 2px;
 }
 
 body[data-mode="switch"] .editor-main-row {
-  min-height: 32px;
+  min-height: 44px;
   align-items: center;
 }
 
 body[data-mode="switch"] .editor-surface {
-  min-height: 30px;
-  max-height: 42px;
+  min-height: 44px;
+  max-height: 54px;
+  padding: 4px 0;
   white-space: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  line-height: 1.25;
+  line-height: 1.5;
 }
 
 /* Suggestion Row: soft teal tiles */
@@ -400,6 +401,11 @@ body[data-mode="switch"] .editor-surface {
 .scan-row--actions .scan-key--role-speak,
 .scan-row--cmd .scan-key--role-speak {
   color: var(--acc);
+  border-color: var(--line);
+}
+
+body[data-mode="caregiver"] .scan-row--actions .scan-key--role-speak,
+body[data-mode="caregiver"] .scan-row--cmd .scan-key--role-speak {
   border-color: var(--acc);
 }
 
@@ -458,26 +464,31 @@ body[data-mode="switch"] .editor-surface {
   text-overflow: ellipsis;
 }
 
-/* Hover only when NOT actively scanned */
-.scan-key:hover:not(.scan-cell-active):not(.scan-cell-flash):not(.is-limit) {
+/* Hover & focus styles strictly in Caregiver mode so Patient scanning stays unambiguous */
+body[data-mode="switch"] .scan-key:focus,
+body[data-mode="switch"] .scan-key:focus-visible {
+  outline: none;
+}
+
+body[data-mode="caregiver"] .scan-key:hover:not(.scan-cell-active):not(.scan-cell-flash):not(.is-limit) {
   border-color: var(--acc);
   background: var(--hover);
   transform: translateY(-1px);
 }
 
-.scan-key.scan-key--role-emergency:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+body[data-mode="caregiver"] .scan-key.scan-key--role-emergency:hover:not(.scan-cell-active):not(.scan-cell-flash) {
   background: var(--danger-hover);
   border-color: var(--danger-hover);
   color: #ffffff;
 }
 
-.scan-key.scan-key--role-primary:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+body[data-mode="caregiver"] .scan-key.scan-key--role-primary:hover:not(.scan-cell-active):not(.scan-cell-flash) {
   background: var(--acc-hover);
   border-color: var(--acc-hover);
   color: var(--acc-ink);
 }
 
-.scan-key.scan-key--role-danger:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+body[data-mode="caregiver"] .scan-key.scan-key--role-danger:hover:not(.scan-cell-active):not(.scan-cell-flash) {
   background: var(--danger);
   border-color: var(--danger);
   color: #ffffff;
@@ -554,17 +565,19 @@ body[data-mode="switch"] .editor-surface {
 @media (max-height: 690px) and (min-width: 769px) {
   .editor-card {
     padding: 3px 14px;
-    min-height: 42px;
+    min-height: 50px;
     gap: 2px;
   }
   .editor-main-row {
-    min-height: 30px;
+    min-height: 44px;
     align-items: center;
   }
   .editor-surface {
-    min-height: 28px;
-    max-height: 38px;
-    font-size: min(var(--editor-size), 30px);
+    min-height: 44px;
+    max-height: 52px;
+    padding: 4px 0;
+    line-height: 1.5;
+    font-size: min(var(--editor-size), 28px);
     white-space: nowrap;
     overflow-x: auto;
     overflow-y: hidden;

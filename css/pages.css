@@ -553,68 +553,199 @@ body[data-mode="caregiver"] .help-cards-grid {
 }
 
 /* ==============================
-   FEATURE 3: SVG Body Map Pain Picker & Local Pain Log
+   FEATURE 3 (Redesigned per sahay-pain-fix.md): Full-Screen 3-Step Pain Flow
    ============================== */
+.overlay-backdrop.overlay-backdrop--fullscreen {
+  padding: 0;
+  background: var(--bg);
+  backdrop-filter: none;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
 .pain-overlay-card {
-  max-width: 1020px;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+  padding: 12px 20px 16px;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.pain-overlay-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+}
+
+.pain-step-badge {
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 700;
+  color: var(--mute);
+  white-space: nowrap;
 }
 
 .pain-modal-grid {
+  flex: 1 1 0;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
-  gap: 18px;
-  align-items: center;
+  grid-template-columns: minmax(340px, 42%) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
 }
 
 .bodymap-mount {
-  background: var(--surface-subtle);
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  padding: 10px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px 10px;
   display: flex;
-  align-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: stretch;
   justify-content: center;
 }
 
-.bodymap-svg {
+.bm-dual-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   width: 100%;
-  max-width: 248px;
-  height: auto;
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
 }
 
-.bm-side-label {
-  font-size: 13px;
-  font-weight: 700;
-  fill: var(--mute);
+.bm-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 0;
+  gap: 4px;
 }
 
-.bm-chip-label {
-  font-size: 13px;
-  font-weight: 700;
-  fill: var(--ink);
-  pointer-events: none;
+.bodymap-svg {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bm-caption {
+  font-size: clamp(14px, 1.25vw, 18px);
+  font-weight: 800;
+  color: var(--acc);
+  line-height: 1.2;
+}
+
+.bm-lr-labels {
+  width: 100%;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  font-size: clamp(12px, 1.05vw, 15px);
+  font-weight: 600;
+  color: var(--mute);
+  white-space: nowrap;
 }
 
 .bm-part {
   fill: var(--soft);
   stroke: var(--acc);
-  stroke-width: 2;
-  transition: fill 160ms var(--ease), stroke 160ms var(--ease), stroke-width 160ms var(--ease);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: fill 150ms var(--ease), stroke 150ms var(--ease), stroke-width 150ms var(--ease);
 }
 
 .bm-part.is-lit {
   fill: var(--scan);
   stroke: var(--scan-edge);
-  stroke-width: 4;
+  stroke-width: 5;
 }
 
-.pain-rows-col .overlay-scan-row {
-  min-height: 60px;
+.overlay-card.pain-overlay-card .pain-rows-col {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.overlay-card.pain-overlay-card .pain-rows-col .overlay-scan-row {
+  flex: 1 1 0;
+  min-height: 0;
   padding: 5px;
+  gap: 9px;
 }
 
-.pain-rows-col .overlay-scan-row .scan-key {
-  min-height: 48px;
+.overlay-card.pain-overlay-card .pain-rows-col .overlay-scan-row .scan-key {
+  min-height: 0;
+  height: 100%;
+  font-size: clamp(19px, 2vw, 28px);
+  font-weight: 800;
+  padding: 4px 10px;
+}
+
+.scan-key.scan-key--role-urgent_wide {
+  flex: 2.15 1 0;
+  background: var(--danger-soft);
+  border: 3px solid var(--danger);
+  color: var(--danger);
+}
+
+body[data-theme="dark"] .scan-key.scan-key--role-urgent_wide {
+  background: #3f1d1b;
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+body[data-theme="contrast"] .scan-key.scan-key--role-urgent_wide {
+  background: #450a0a;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* Step 2/2: Giant 3-card intensity picker (yellow / orange / red + big faces + 1-2-3 bars) */
+.pain-overlay-card[data-pain-step="level"] .bodymap-mount {
+  display: none;
+}
+
+.pain-overlay-card[data-pain-step="level"] .pain-modal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.overlay-card.pain-overlay-card[data-pain-step="level"] .pain-rows-col .overlay-scan-row:first-child {
+  flex: 4.5 1 0;
+  min-height: 220px;
+  gap: 14px;
+  padding: 10px;
+}
+
+.overlay-card.pain-overlay-card[data-pain-step="level"] .pain-rows-col .overlay-scan-row:first-child .scan-key {
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(10px, 2dvh, 20px);
+  border-width: 3px;
+  border-radius: 18px;
+  font-size: clamp(24px, 2.8vw, 38px);
+  font-weight: 800;
+}
+
+.overlay-card.pain-overlay-card[data-pain-step="level"] .pain-rows-col .overlay-scan-row:last-child {
+  flex: 0 0 clamp(62px, 12dvh, 88px);
+  min-height: 62px;
 }
 
 .scan-key-face {
@@ -623,38 +754,239 @@ body[data-mode="caregiver"] .help-cards-grid {
   justify-content: center;
 }
 
+.pain-face-svg {
+  width: clamp(82px, 17dvh, 168px);
+  height: clamp(82px, 17dvh, 168px);
+}
+
+.pain-bars {
+  display: inline-flex;
+  gap: 10px;
+}
+
+.pain-bars i {
+  display: inline-block;
+  width: clamp(30px, 3.6vw, 52px);
+  height: clamp(9px, 1.5dvh, 14px);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.pain-bars i.is-filled {
+  background: currentColor;
+}
+
 .scan-key.scan-key--role-pain_mild {
-  background: #e6f4ec;
-  border-color: #1d7a4c;
-  color: #145333;
+  background: #fff8d9;
+  border-color: #a68200;
+  color: #3a2d00;
 }
 
 .scan-key.scan-key--role-pain_moderate {
-  background: #fef3c7;
-  border-color: #b45309;
-  color: #78350f;
+  background: #ffe8cf;
+  border-color: #a64d00;
+  color: #422000;
 }
 
 .scan-key.scan-key--role-pain_severe {
+  background: #fde0dd;
+  border-color: #a92a22;
+  color: #47100c;
+}
+
+body[data-theme="dark"] .pain-bars i:not(.is-filled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+body[data-theme="dark"] .pain-bars i.is-filled {
+  background: currentColor;
+}
+
+body[data-theme="dark"] .scan-key.scan-key--role-pain_mild {
+  background: #3d330f;
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+body[data-theme="dark"] .scan-key.scan-key--role-pain_moderate {
+  background: #46260d;
+  border-color: #fb923c;
+  color: #fed7aa;
+}
+
+body[data-theme="dark"] .scan-key.scan-key--role-pain_severe {
+  background: #441616;
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+body[data-theme="contrast"] .pain-bars i:not(.is-filled) {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+body[data-theme="contrast"] .pain-bars i.is-filled {
+  background: currentColor;
+}
+
+body[data-theme="contrast"] .scan-key.scan-key--role-pain_mild {
+  background: #2b2300;
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+body[data-theme="contrast"] .scan-key.scan-key--role-pain_moderate {
+  background: #3b1c00;
+  border-color: #fdba74;
+  color: #ffffff;
+}
+
+body[data-theme="contrast"] .scan-key.scan-key--role-pain_severe {
+  background: #450a0a;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* Preserve severity colors on Caregiver mouse hover (never overwrite with neutral teal hover) */
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_mild:hover:not(.scan-cell-active):not(.scan-cell-flash),
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_moderate:hover:not(.scan-cell-active):not(.scan-cell-flash),
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_severe:hover:not(.scan-cell-active):not(.scan-cell-flash),
+body[data-mode="caregiver"] .scan-key.scan-key--role-urgent_wide:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_mild:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #fff8d9;
+  border-color: #a68200;
+  color: #3a2d00;
+}
+
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_moderate:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #ffe8cf;
+  border-color: #a64d00;
+  color: #422000;
+}
+
+body[data-mode="caregiver"] .scan-key.scan-key--role-pain_severe:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #fde0dd;
+  border-color: #a92a22;
+  color: #47100c;
+}
+
+body[data-mode="caregiver"] .scan-key.scan-key--role-urgent_wide:hover:not(.scan-cell-active):not(.scan-cell-flash) {
   background: var(--danger-soft);
   border-color: var(--danger);
   color: var(--danger);
 }
 
-body[data-theme="dark"] .scan-key.scan-key--role-pain_mild {
-  background: #143627;
-  border-color: #4ade80;
-  color: #bbf7d0;
+body[data-mode="caregiver"][data-theme="dark"] .scan-key.scan-key--role-pain_mild:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #4e4012;
+  border-color: #facc15;
+  color: #fef08a;
 }
-body[data-theme="dark"] .scan-key.scan-key--role-pain_moderate {
-  background: #422c0c;
-  border-color: #f59e0b;
-  color: #fde68a;
+
+body[data-mode="caregiver"][data-theme="dark"] .scan-key.scan-key--role-pain_moderate:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #5a3111;
+  border-color: #fb923c;
+  color: #fed7aa;
 }
-body[data-theme="dark"] .scan-key.scan-key--role-pain_severe {
-  background: #3f1d1b;
+
+body[data-mode="caregiver"][data-theme="dark"] .scan-key.scan-key--role-pain_severe:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #581c1c;
   border-color: #f87171;
   color: #fecaca;
+}
+
+body[data-mode="caregiver"][data-theme="contrast"] .scan-key.scan-key--role-pain_mild:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #3d3200;
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+body[data-mode="caregiver"][data-theme="contrast"] .scan-key.scan-key--role-pain_moderate:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #4f2500;
+  border-color: #fdba74;
+  color: #ffffff;
+}
+
+body[data-mode="caregiver"][data-theme="contrast"] .scan-key.scan-key--role-pain_severe:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  background: #5c0e0e;
+  border-color: #f87171;
+  color: #ffffff;
+}
+
+/* Step 3: 4-second cancel grace window */
+.pain-overlay-card[data-pain-step="countdown"] .bodymap-mount {
+  display: none;
+}
+
+.pain-overlay-card[data-pain-step="countdown"] .pain-modal-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pain-countdown-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  text-align: center;
+}
+
+.pain-countdown-text {
+  font-size: clamp(30px, 4.4vw, 60px);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.pain-track {
+  width: min(760px, 88%);
+  height: 18px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.pain-track-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--acc);
+  border-radius: 999px;
+}
+
+.pain-countdown-label {
+  font-size: clamp(18px, 1.8vw, 24px);
+  font-weight: 600;
+  color: var(--mute);
+}
+
+.overlay-card.pain-overlay-card[data-pain-step="countdown"] .pain-rows-col {
+  flex: 0 0 clamp(68px, 12dvh, 96px);
+  min-height: 68px;
+}
+
+.overlay-card.pain-overlay-card[data-pain-step="countdown"] .pain-rows-col .overlay-scan-row {
+  background: var(--tint);
+  border: 4px solid var(--scan-edge);
+  box-shadow: var(--shadow-scan);
+  padding: 6px;
+}
+
+.scan-key.scan-key--role-cancel_countdown {
+  background: var(--card);
+  border: 2px solid var(--scan-edge);
+  color: var(--ink);
+  font-size: clamp(19px, 2vw, 30px);
+  font-weight: 800;
 }
 
 .pain-log-list {
@@ -684,11 +1016,61 @@ body[data-theme="dark"] .scan-key.scan-key--role-pain_severe {
 }
 
 @media (max-width: 768px) {
+  .pain-overlay-card {
+    padding: 10px 10px 16px;
+    overflow-y: auto;
+  }
   .pain-modal-grid {
+    flex: none;
+    min-height: auto;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .bodymap-mount {
+    flex: none;
+    height: 250px;
+    padding: 8px;
+  }
+  .overlay-card.pain-overlay-card .pain-rows-col {
+    flex: none;
+    min-height: auto;
+    gap: 6px;
+  }
+  .overlay-card.pain-overlay-card .pain-rows-col .overlay-scan-row {
+    flex: none;
+    min-height: 50px;
+    height: auto;
+    flex-wrap: nowrap;
+  }
+  .overlay-card.pain-overlay-card[data-pain-step="part"] .pain-rows-col .overlay-scan-row:nth-child(3) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .overlay-card.pain-overlay-card .pain-rows-col .overlay-scan-row .scan-key {
+    height: auto;
+    min-height: 46px;
+    font-size: 16px;
+    padding: 6px 6px;
+  }
+  .overlay-card.pain-overlay-card[data-pain-step="level"] .pain-rows-col .overlay-scan-row:first-child {
+    flex: none;
+    min-height: auto;
+    display: grid;
     grid-template-columns: 1fr;
   }
-  .bodymap-svg {
-    max-width: 170px;
+  .overlay-card.pain-overlay-card[data-pain-step="level"] .pain-rows-col .overlay-scan-row:first-child .scan-key {
+    min-height: 112px;
+    flex-direction: row;
+    gap: 14px;
+  }
+  .overlay-card.pain-overlay-card[data-pain-step="countdown"] .pain-rows-col {
+    flex: none;
+    min-height: auto;
+  }
+  .pain-face-svg {
+    width: 60px;
+    height: 60px;
   }
 }
 

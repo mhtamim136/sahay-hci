@@ -284,8 +284,8 @@ run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫
   assert.equal(w5[1].some((k) => k.cmd === "quick_call"), false);
   assert.equal(w5[1].some((k) => k.cmd === "more_words"), false);
 
-  // > 5 suggestions -> [1-5, আরও], and page 1 shows [6-10, আগের ৫]
-  const top10 = ["আমি", "আমার", "আমাকে", "ডাক্তার", "মা", "দিন", "খাবো", "কেমন", "পানি", "লাগছে"];
+  // > 5 suggestions -> [1-5, আরও], and page 1 shows [6-10, আগের ৫] (excluding Row-0 quick-reply words)
+  const top10 = ["আমি", "আমার", "আমাকে", "ডাক্তার", "মা", "দিন", "খাবো", "কেমন", "ওষুধ", "লাগছে", "পানি"];
   const p0 = buildWriteRows({ page: 1, suggestions: top10, suggestionPage: 0 });
   assert.equal(p0[1].length, 6);
   assert.equal(p0[1][4].word, "মা");
@@ -296,7 +296,7 @@ run("Row 0 suggestion pagination (আরও শব্দ 6-10 / আগের ৫
   assert.equal(p1[1].length, 6);
   assert.deepEqual(
     p1[1].slice(0, 5).map((k) => k.word),
-    ["দিন", "খাবো", "কেমন", "পানি", "লাগছে"]
+    ["দিন", "খাবো", "কেমন", "ওষুধ", "লাগছে"]
   );
   assert.equal(p1[1][5].cmd, "more_words");
   assert.equal(p1[1][5].display, "আগের ৫");

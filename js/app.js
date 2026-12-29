@@ -21,6 +21,7 @@ import {
   buildMoreActionsRows,
   buildPainLocationRows,
   buildPainLevelRows,
+  buildPainCancelRows,
   buildClearConfirmRows,
   buildFormatMenuRows,
   buildAdaptiveMenuRows,
@@ -90,8 +91,10 @@ import {
 import {
   buildCleanBodyMapSvgMarkup,
   highlightBodyPart,
+  highlightBodyParts,
   formatPainSentence,
   getPainPartLabel,
+  getPainPartLocative,
   getPainLevelLabel,
   loadPainLog,
   appendPainLogEntry,
@@ -154,6 +157,7 @@ let writeGrid = { rowEls: [], cellEls: [] };
 let overlayGrid = { rowEls: [], cellEls: [] };
 let feedbackTimer = null;
 let quickFlashTimer = null;
+let flashBlocking = false;
 let flashTimer = null;
 
 let lexicon = { words: [], bigram: {} };
@@ -191,8 +195,9 @@ let telegramCode = loadTelegramCode();
 let painLog = loadPainLog();
 let usageData = loadUsageData();
 let sessionTopPhrases = [];
-let painStep = "part";
+let painStep = "part"; // "part" | "level" | "countdown"
 let selectedPainPart = "";
+let pendingPainAlert = null; // { partId, levelId, sentence, isTestClick, timerId, intervalId, endsAt }
 
 // Practice state
 let practiceMode = "frequency_prediction";
@@ -232,6 +237,7 @@ const dom = {
   btnPopLogout: document.getElementById("btn-pop-logout"),
   btnFullscreen: document.getElementById("btn-fullscreen"),
   btnFullscreenSettings: document.getElementById("btn-fullscreen-settings"),
+  callStatusPill: document.getElementById("call-status-pill"),
   btnCaregiverToggle: document.getElementById("btn-caregiver-toggle"),
   btnExitCaregiver: document.getElementById("btn-exit-caregiver"),
   btnResumeBanner: document.getElementById("btn-resume-banner"),
@@ -312,6 +318,8 @@ const dom = {
   valMinDwell: document.getElementById("val-min-dwell"),
   setMaxDwell: document.getElementById("set-max-dwell"),
   valMaxDwell: document.getElementById("val-max-dwell"),
+  setPainCancelSec: document.getElementById("set-pain-cancel-sec"),
+  valPainCancelSec: document.getElementById("val-pain-cancel-sec"),
   setHlTheme: document.getElementById("set-hl-theme"),
   setHlSize: document.getElementById("set-hl-size"),
   setSessionLabel: document.getElementById("set-session-label"),
@@ -355,9 +363,14 @@ const dom = {
   overlayMore: document.getElementById("overlay-more"),
   moreRows: document.getElementById("more-rows"),
   overlayPain: document.getElementById("overlay-pain"),
+  painOverlayCard: document.getElementById("pain-overlay-card"),
   painOverlayTitle: document.getElementById("pain-overlay-title"),
-  painOverlayDesc: document.getElementById("pain-overlay-desc"),
+  painStepBadge: document.getElementById("pain-step-badge"),
   painBodymapMount: document.getElementById("pain-bodymap-mount"),
+  painCountdownPanel: document.getElementById("pain-countdown-panel"),
+  painCountdownText: document.getElementById("pain-countdown-text"),
+  painCountdownFill: document.getElementById("pain-countdown-fill"),
+  painCountdownLabel: document.getElementById("pain-countdown-label"),
   painRows: document.getElementById("pain-rows"),
   painLogList: document.getElementById("pain-log-list"),
   btnClearPainLog: document.getElementById("btn-clear-pain-log"),
@@ -663,6 +676,13 @@ function createScannerUI(getDomGrid, isMain = false) {
       dom.bannerAsleep.classList.add("is-hidden");
       const { rowEls } = getDomGrid();
       if (rowEls[r]) rowEls[r].classList.add("scan-row-active");
+      if (!isMain && activeOverlay === "pain" && painStep === "part" && overlayScanner?.rows) {
+        const rowItems = overlayScanner.rows[r] || [];
+        const partIds = rowItems
+          .map((it) => (it?.cmd === "chest_breathing_alert" ? "chest" : it?.part || ""))
+          .filter(Boolean);
+        highlightBodyParts(dom.painBodymapMount, partIds);
+      }
       if (isMain) setStatusUI(`আলো পছন্দের জায়গায় এলে সুইচ চাপুন`, "scan");
     },
     showCell(r, c) {
@@ -679,7 +699,8 @@ function createScannerUI(getDomGrid, isMain = false) {
       }
       if (!isMain && activeOverlay === "pain" && painStep === "part" && overlayScanner?.rows) {
         const activeItem = overlayScanner.rows[r]?.[c];
-        highlightBodyPart(dom.painBodymapMount, activeItem?.part || "");
+        const partId = activeItem?.cmd === "chest_breathing_alert" ? "chest" : activeItem?.part || "";
+        highlightBodyParts(dom.painBodymapMount, partId ? [partId] : []);
       }
       if (isMain) setStatusUI(`ঘরে আলো এলে সুইচ চাপুন`, "scan");
     },
@@ -733,13 +754,137 @@ function getWriteStructSignature(preview) {
   return `${writePage}:${writeKarPage}:${karActive}:${postMarkActive}:${base}:${settings.writeLayout}:${settings.boardMode}`;
 }
 
+function formatShortBnTime(date = new Date()) {
+  const h24 = date.getHours();
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return toBnDigits(`${h12}:${mm}`);
+}
+
+function updateCallStatusPill(ok, date = new Date()) {
+  if (!dom.callStatusPill) return;
+  dom.callStatusPill.classList.remove("is-hidden", "is-failed");
+  if (ok) {
+    dom.callStatusPill.textContent = `ফোনে পাঠানো হয়েছে, ${formatShortBnTime(date)}`;
+  } else {
+    dom.callStatusPill.textContent = "ফোনে যায়নি";
+    dom.callStatusPill.classList.add("is-failed");
+  }
+}
+
+function clearPainCountdownTimers() {
+  if (!pendingPainAlert) return;
+  if (pendingPainAlert.timerId) clearTimeout(pendingPainAlert.timerId);
+  if (pendingPainAlert.intervalId) clearInterval(pendingPainAlert.intervalId);
+  pendingPainAlert = null;
+}
+
+function finalizePainAlert({ partId, levelId, isTestClick = false, isBreathing = false }) {
+  clearPainCountdownTimers();
+  const sentence = isBreathing ? "আমার শ্বাস নিতে কষ্ট হচ্ছে" : formatPainSentence(partId, levelId);
+  if (isTestClick) {
+    tts.speak(sentence);
+    showQuickReplyFlash("পরীক্ষা: পাঠানো হয়নি", 2400);
+    closeOverlay({ resumeWrite: true });
+    return;
+  }
+  tts.speak(sentence);
+  showQuickReplyFlash(isBreathing ? "শ্বাস নিতে কষ্ট হচ্ছে" : sentence, isBreathing ? 3200 : 3000);
+  painLog = appendPainLogEntry(painLog, { part: isBreathing ? "breathing" : partId, level: isBreathing ? "urgent" : levelId });
+  renderPainLogUI();
+  closeOverlay({ resumeWrite: true });
+  if (telegramCode) {
+    dispatchTelegramCall(isBreathing ? { type: "breathing" } : { type: "pain", painPart: partId, painLevel: levelId });
+  }
+}
+
+function startPainCountdown({ partId, levelId, isTestClick = false }) {
+  clearPainCountdownTimers();
+  const sec = Math.max(0, Math.min(10, Number(settings.painCancelSec ?? 4)));
+  if (sec === 0) {
+    finalizePainAlert({ partId, levelId, isTestClick });
+    return;
+  }
+  const sentence = formatPainSentence(partId, levelId);
+  const totalMs = sec * 1000;
+  painStep = "countdown";
+  selectedPainPart = partId;
+  pendingPainAlert = {
+    partId,
+    levelId,
+    sentence,
+    isTestClick,
+    totalMs,
+    remainingSec: sec,
+    timerId: null,
+    intervalId: null,
+  };
+  openOverlay("pain");
+
+  const updateLabel = (rem) => {
+    if (!dom.painCountdownLabel) return;
+    if (isTestClick) {
+      dom.painCountdownLabel.textContent = `পরীক্ষা: ${toBnDigits(rem)} সেকেন্ড পরে দেখানো হবে (ফোনে যাবে না)`;
+    } else if (telegramCode) {
+      dom.painCountdownLabel.textContent = `${toBnDigits(rem)} সেকেন্ড পরে ফোনে যাবে`;
+    } else {
+      dom.painCountdownLabel.textContent = `${toBnDigits(rem)} সেকেন্ড পরে পড়ে শোনাবে`;
+    }
+  };
+  updateLabel(sec);
+
+  if (dom.painCountdownFill) {
+    dom.painCountdownFill.style.transition = "none";
+    dom.painCountdownFill.style.width = "0%";
+    void dom.painCountdownFill.offsetWidth;
+    dom.painCountdownFill.style.transition = `width ${totalMs}ms linear`;
+    dom.painCountdownFill.style.width = "100%";
+  }
+
+  const endAt = Date.now() + totalMs;
+  pendingPainAlert.intervalId = setInterval(() => {
+    if (!pendingPainAlert) return;
+    const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    pendingPainAlert.remainingSec = rem;
+    updateLabel(rem);
+  }, 200);
+
+  pendingPainAlert.timerId = setTimeout(() => {
+    const alert = pendingPainAlert;
+    if (!alert) return;
+    finalizePainAlert({ partId: alert.partId, levelId: alert.levelId, isTestClick: alert.isTestClick });
+  }, totalMs);
+}
+
+function cancelPainCountdown() {
+  clearPainCountdownTimers();
+  painStep = "part";
+  selectedPainPart = "";
+  openOverlay("pain");
+  showFeedback("বাতিল হয়েছে — কিছু পাঠানো হয়নি", false, { icon: "check", durationMs: 2600 });
+}
+
 function showQuickReplyFlash(text, durationMs = 2600) {
   if (!dom.quickReplyFlash) return;
   clearTimeout(quickFlashTimer);
+  flashBlocking = true;
+  writeScanner.pause("quick_flash");
+  tabScanner?.pause("quick_flash");
+  overlayScanner?.pause("quick_flash");
   dom.quickReplyFlash.textContent = text;
   dom.quickReplyFlash.classList.remove("is-hidden");
   quickFlashTimer = setTimeout(() => {
     dom.quickReplyFlash?.classList.add("is-hidden");
+    flashBlocking = false;
+    if (
+      !caregiverMode &&
+      !isMobileNoticeVisible() &&
+      !isWelcomeGuideVisible() &&
+      !isAccountPopoverOpen() &&
+      !(activeOverlay === "pain" && painStep === "countdown")
+    ) {
+      getActiveScanner()?.start();
+    }
   }, durationMs);
 }
 
@@ -831,7 +976,7 @@ function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    10,
+    14,
     personalModel,
     settings.timeAwareEnabled ? usageData : null
   );
@@ -1044,7 +1189,7 @@ async function maybeFetchGeminiSuggestions(localList) {
   const applyGemini = (geminiWords) => {
     if (!Array.isArray(geminiWords) || geminiWords.length === 0) return;
     if (getLastSentenceWords(3).join(" ") !== cacheKey || editor.getPrefix().trim()) return;
-    currentSuggestions = mergeSuggestions(localList, geminiWords, { maxLocalLead: 3, maxTotal: 10 });
+    currentSuggestions = mergeSuggestions(localList, geminiWords, { maxLocalLead: 3, maxTotal: 14 });
     setAiBadgeVisible(true);
     const nextRows = buildWriteRows({
       page: writePage,
@@ -1735,13 +1880,14 @@ function handleSelectItem(item, meta) {
       if (spoken) {
         tts.speak(spoken);
         showQuickReplyFlash(spoken, 2600);
-        showFeedback(`বলা হচ্ছে: "${spoken}"`, false, { icon: "volume", durationMs: 2600 });
+        return "stop";
       }
       return "continue";
     }
 
     case "quick_pain":
     case "pain_menu":
+      clearPainCountdownTimers();
       painStep = "part";
       selectedPainPart = "";
       if (item.cmd === "quick_pain") {
@@ -1752,12 +1898,14 @@ function handleSelectItem(item, meta) {
       return "stop";
 
     case "select_pain_part":
+      clearPainCountdownTimers();
       selectedPainPart = item.part || "";
       painStep = "level";
       openOverlay("pain");
       return "stop";
 
     case "pain_back_to_part":
+      clearPainCountdownTimers();
       selectedPainPart = "";
       painStep = "part";
       openOverlay("pain");
@@ -1766,43 +1914,40 @@ function handleSelectItem(item, meta) {
     case "select_pain_level": {
       const partId = item.part || selectedPainPart;
       const levelId = item.level || "mild";
-      const sentence = formatPainSentence(partId, levelId);
-      tts.speak(sentence);
-      showQuickReplyFlash(sentence, 3000);
-      painLog = appendPainLogEntry(painLog, { part: partId, level: levelId });
-      renderPainLogUI();
-      closeOverlay({ resumeWrite: true });
-      if (telegramCode) {
-        dispatchTelegramCall({ type: "pain", painPart: partId, painLevel: levelId });
-      } else {
-        showFeedback(sentence, true, { icon: "heartPulse", durationMs: 3200 });
+      const isTestClick = Boolean(meta?.fromCaregiverClick || caregiverMode);
+      if ((levelId === "mild" || levelId === "moderate") && Number(settings.painCancelSec ?? 4) > 0) {
+        startPainCountdown({ partId, levelId, isTestClick });
+        return "stop";
       }
-      return "navigate";
+      finalizePainAlert({ partId, levelId, isTestClick });
+      return "stop";
     }
 
+    case "cancel_pain_send":
+      cancelPainCountdown();
+      return "stop";
+
     case "chest_breathing_alert": {
-      const msg = "আমার শ্বাস নিতে কষ্ট হচ্ছে";
+      const isTestClick = Boolean(meta?.fromCaregiverClick || caregiverMode);
       playAlertChime(2);
-      tts.speak(msg);
-      showQuickReplyFlash("শ্বাস নিতে কষ্ট হচ্ছে", 3200);
-      painLog = appendPainLogEntry(painLog, { part: "breathing", level: "urgent" });
-      renderPainLogUI();
-      closeOverlay({ resumeWrite: true });
-      if (telegramCode) {
-        dispatchTelegramCall({ type: "breathing" });
-      } else {
-        showFeedback(msg, true, { icon: "bell", durationMs: 3600 });
-      }
-      return "navigate";
+      finalizePainAlert({ partId: "breathing", levelId: "urgent", isTestClick, isBreathing: true });
+      return "stop";
     }
 
     case "quick_call": {
+      const isTestClick = Boolean(meta?.fromCaregiverClick || caregiverMode);
+      if (isTestClick) {
+        playAlertChime(1);
+        showQuickReplyFlash("পরীক্ষা: পাঠানো হয়নি", 2200);
+        return "stop";
+      }
       const hasVoice = tts.getStatusSummary().hasBanglaVoice;
-      playAlertChime(hasVoice ? 1 : 3);
       if (hasVoice) {
+        playAlertChime(1);
         tts.speak("দয়া করে একটু কাছে আসুন, আমার সহায়তা প্রয়োজন।");
         showFeedback("ডাকা হচ্ছে, একটু অপেক্ষা করুন।", true, { icon: "bell" });
       } else {
+        playAlertChime(3);
         showFeedback("৩ বার সতর্কতা রিং বাজানো হয়েছে।", true, { icon: "bell" });
       }
       if (telegramCode) {
@@ -2155,21 +2300,31 @@ function openOverlay(kind) {
   } else if (kind === "more") {
     rows = buildMoreActionsRows(); container = dom.moreRows; backdrop = dom.overlayMore;
   } else if (kind === "pain") {
-    if (dom.painBodymapMount && !dom.painBodymapMount.querySelector("svg")) {
+    if (dom.painBodymapMount && !dom.painBodymapMount.querySelector(".bm-dual-wrap")) {
       dom.painBodymapMount.innerHTML = buildCleanBodyMapSvgMarkup();
     }
-    if (painStep === "level" && selectedPainPart) {
-      const partName = getPainPartLabel(selectedPainPart);
-      if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = `${partName} — ব্যথা কতটা?`;
-      if (dom.painOverlayDesc) dom.painOverlayDesc.textContent = "ব্যথার মাত্রা বাছুন — সাথে সাথে পড়ে শোনাবে ও ফোনে ডাক পাঠাবে।";
+    if (dom.painOverlayCard) dom.painOverlayCard.dataset.painStep = painStep;
+    dom.painCountdownPanel?.classList.toggle("is-hidden", painStep !== "countdown");
+
+    if (painStep === "countdown" && pendingPainAlert) {
+      if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = "পাঠানো হচ্ছে";
+      if (dom.painStepBadge) dom.painStepBadge.textContent = "";
+      if (dom.painCountdownText) dom.painCountdownText.textContent = pendingPainAlert.sentence;
+      rows = buildPainCancelRows();
+      highlightBodyParts(dom.painBodymapMount, []);
+    } else if (painStep === "level" && selectedPainPart) {
+      const partLoc = getPainPartLocative(selectedPainPart) || getPainPartLabel(selectedPainPart);
+      if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = `${partLoc} কতটা ব্যথা?`;
+      if (dom.painStepBadge) dom.painStepBadge.textContent = "ধাপ ২/২";
       rows = buildPainLevelRows(selectedPainPart);
       highlightBodyPart(dom.painBodymapMount, selectedPainPart);
     } else {
       painStep = "part";
+      if (dom.painOverlayCard) dom.painOverlayCard.dataset.painStep = "part";
       if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = "কোথায় ব্যথা করছে?";
-      if (dom.painOverlayDesc) dom.painOverlayDesc.textContent = "বাঁ পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক।";
+      if (dom.painStepBadge) dom.painStepBadge.textContent = "ধাপ ১/২";
       rows = buildPainLocationRows();
-      highlightBodyPart(dom.painBodymapMount, "");
+      highlightBodyParts(dom.painBodymapMount, []);
     }
     container = dom.painRows; backdrop = dom.overlayPain;
   } else if (kind === "confirm") {
@@ -2187,6 +2342,10 @@ function openOverlay(kind) {
   overlayGrid = renderGrid(container, rows, {
     isOverlay: true,
     onClick: (item, r, c) => {
+      if (item.cmd === "cancel_pain_send") {
+        cancelPainCountdown();
+        return;
+      }
       if (!caregiverMode) {
         showFeedback("সরাসরি চাপতে ‘পরিচর্যাকারী’ মোড চালু করুন।");
         return;
@@ -2213,21 +2372,25 @@ function openOverlay(kind) {
     settleMs: 320,
     logger,
   });
-  if (!caregiverMode) overlayScanner.start();
+  if (!caregiverMode && !flashBlocking && !(kind === "pain" && painStep === "countdown")) {
+    overlayScanner.start();
+  }
 }
 
 function closeOverlay({ resumeWrite = true } = {}) {
+  clearPainCountdownTimers();
   if (overlayScanner) {
     overlayScanner.destroy();
     overlayScanner = null;
   }
   pendingOverlayRows = null;
+  painStep = "part";
   [dom.overlayMenu, dom.overlayMore, dom.overlayPain, dom.overlayConfirm, dom.overlayFormat, dom.overlayAdaptive].forEach(
     (el) => el?.classList.add("is-hidden")
   );
   activeOverlay = null;
-  if (resumeWrite && currentTab === "write" && !caregiverMode) writeScanner.start();
-  else if (currentTab !== "write" && tabScanner && !caregiverMode) tabScanner.start();
+  if (resumeWrite && currentTab === "write" && !caregiverMode && !flashBlocking) writeScanner.start();
+  else if (currentTab !== "write" && tabScanner && !caregiverMode && !flashBlocking) tabScanner.start();
 }
 
 function buildActiveTabView(tabId) {
@@ -2417,10 +2580,22 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" && isWelcomeGuideVisible()) {
     e.preventDefault(); dismissWelcomeGuide(); return;
   }
+  if (e.code === "Escape" && activeOverlay === "pain" && painStep === "countdown") {
+    e.preventDefault(); cancelPainCountdown(); return;
+  }
   if (e.code === "Escape" && activeOverlay) {
     e.preventDefault(); closeOverlay({ resumeWrite: true }); return;
   }
+  if (activeOverlay === "pain" && painStep === "countdown" && e.code === "Space") {
+    e.preventDefault();
+    if (!e.repeat) cancelPainCountdown();
+    return;
+  }
   if (document.body.dataset.mode === "caregiver") return;
+  if (flashBlocking) {
+    if (e.code === "Space" || e.code === "Enter") e.preventDefault();
+    return;
+  }
   if (isMobileNoticeVisible()) {
     if ((e.code === "Space" || e.code === "Enter") && !e.repeat) { e.preventDefault(); dismissMobileNotice(); }
     return;
@@ -2509,6 +2684,7 @@ bindSettingControl(dom.setEditorSize, (el) => ({ editorFontSize: Number(el.value
 bindSettingControl(dom.setDwell, (el) => ({ dwellMs: Number(el.value) }));
 bindSettingControl(dom.setMinDwell, (el) => ({ patientMinDwell: Number(el.value) }));
 bindSettingControl(dom.setMaxDwell, (el) => ({ patientMaxDwell: Number(el.value) }));
+bindSettingControl(dom.setPainCancelSec, (el) => ({ painCancelSec: Number(el.value) }));
 bindSettingControl(dom.setHlTheme, (el) => ({ highlightTheme: el.value }));
 bindSettingControl(dom.setHlSize, (el) => ({ highlightSize: el.value }));
 bindSettingControl(dom.setSessionLabel, (el) => ({ sessionLabel: el.value }));
@@ -2838,6 +3014,7 @@ async function dispatchTelegramCall({ type = "call", test = false, painPart = ""
   }
   const res = await sendPhoneCall({ code: telegramCode, type, test, painPart, painLevel });
   if (res.ok) {
+    updateCallStatusPill(true, new Date());
     const okMsg = "ফোনে ডাক পাঠানো হয়েছে";
     if (test) syncTelegramUI("পরীক্ষামূলক ডাক পাঠানো হয়েছে — ফোনে Telegram চেক করুন।", false);
     showFeedback(okMsg, false, { icon: "bell", durationMs: 3600 });
@@ -2845,10 +3022,12 @@ async function dispatchTelegramCall({ type = "call", test = false, painPart = ""
     const cdMsg = `স্থানীয় ডাক বাজানো হয়েছে (পরের ফোন ডাক ${toBnDigits(res.retryAfterSec)} সেকেন্ড পরে)`;
     showFeedback(cdMsg, false, { icon: "bell", durationMs: 3600 });
   } else if (res.reason === "invalid_code") {
+    updateCallStatusPill(false);
     const badMsg = "কোডটি সঠিক নয় — @sahay_call_bot থেকে নতুন কোড নিয়ে সংরক্ষণ করুন।";
     if (test) syncTelegramUI(badMsg, true);
     showFeedback(badMsg, true, { icon: "bell", durationMs: 4200 });
   } else {
+    updateCallStatusPill(false);
     const failMsg = "ফোনে যায়নি, ইন্টারনেট দেখুন";
     if (test) syncTelegramUI(failMsg, true);
     showFeedback(failMsg, true, { icon: "bell", durationMs: 4200 });
@@ -3011,7 +3190,7 @@ async function initApp() {
     editor.getPrevWord(),
     lexicon.words,
     lexicon.bigram,
-    10,
+    14,
     personalModel,
     settings.timeAwareEnabled ? usageData : null
   );

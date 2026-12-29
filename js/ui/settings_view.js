@@ -217,6 +217,8 @@ export function syncCaregiverControls(dom, settings, personalModel) {
   if (dom.valMinDwell) dom.valMinDwell.textContent = toBnDigits(settings.patientMinDwell ?? 800);
   if (dom.setMaxDwell) dom.setMaxDwell.value = String(settings.patientMaxDwell ?? 2500);
   if (dom.valMaxDwell) dom.valMaxDwell.textContent = toBnDigits(settings.patientMaxDwell ?? 2500);
+  if (dom.setPainCancelSec) dom.setPainCancelSec.value = String(settings.painCancelSec ?? 4);
+  if (dom.valPainCancelSec) dom.valPainCancelSec.textContent = toBnDigits(settings.painCancelSec ?? 4);
   if (dom.setHlTheme) dom.setHlTheme.value = settings.highlightTheme;
   if (dom.setHlSize) dom.setHlSize.value = settings.highlightSize;
   if (dom.setSessionLabel) dom.setSessionLabel.value = settings.sessionLabel;

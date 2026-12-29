@@ -643,11 +643,16 @@ export const EMERGENCY_PHRASES_ROW = [
 ];
 
 /**
- * Feature 3: Pain Location picker overlay rows (5 exact rows matching sahay-new-features.md).
- * Patient's RIGHT arm/leg sits on the LEFT side of the screen (mirrors the SVG body map).
+ * Feature 3 (Updated per sahay-pain-fix.md):
+ * Row 0 puts breathing distress + quick call FIRST (2 presses for শ্বাস নিতে কষ্ট!).
+ * Patient's RIGHT arm/leg sits on the LEFT side of the front-facing SVG body map.
  */
 export function buildPainLocationRows() {
   return [
+    [
+      cmd("chest_breathing_alert", "শ্বাস নিতে কষ্ট", { role: "urgent_wide", icon: "bell" }),
+      cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+    ],
     [
       cmd("select_pain_part", "মাথা", { part: "head", role: "phrase" }),
       cmd("select_pain_part", "গলা", { part: "neck", role: "phrase" }),
@@ -668,31 +673,36 @@ export function buildPainLocationRows() {
     ],
     [
       cmd("close_overlay", "ফিরুন", { role: "page", icon: "arrowLeft" }),
+    ],
+  ];
+}
+
+/**
+ * Pain intensity picker (Step 2/2): 3 large color-coded cards with faces & 1-2-3 bars.
+ */
+export function buildPainLevelRows(partId) {
+  return [
+    [
+      cmd("select_pain_level", "অল্প", { part: partId, level: "mild", role: "pain_mild", face: "mild", bars: 1 }),
+      cmd("select_pain_level", "মাঝারি", { part: partId, level: "moderate", role: "pain_moderate", face: "moderate", bars: 2 }),
+      cmd("select_pain_level", "খুব বেশি", { part: partId, level: "severe", role: "pain_severe", face: "severe", bars: 3 }),
+    ],
+    [
+      cmd("pain_back_to_part", "অন্য জায়গা", { role: "page", icon: "arrowLeft" }),
       cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
     ],
   ];
 }
 
 /**
- * Feature 3 Step 2: Pain intensity picker (+ immediate breathing alert when part === "chest").
+ * Pain cancel countdown row (Step 3 — 4s grace window for অল্প & মাঝারি).
  */
-export function buildPainLevelRows(partId) {
-  const levelRow = [
-    cmd("select_pain_level", "অল্প", { part: partId, level: "mild", role: "pain_mild", face: "mild" }),
-    cmd("select_pain_level", "মাঝারি", { part: partId, level: "moderate", role: "pain_moderate", face: "moderate" }),
-    cmd("select_pain_level", "খুব বেশি", { part: partId, level: "severe", role: "pain_severe", face: "severe" }),
+export function buildPainCancelRows() {
+  return [
+    [
+      cmd("cancel_pain_send", "ভুল হয়েছে, বাতিল করতে সুইচ চাপুন", { role: "cancel_countdown" }),
+    ],
   ];
-  const rows = [levelRow];
-  if (partId === "chest") {
-    rows.push([
-      cmd("chest_breathing_alert", "শ্বাস নিতে কষ্ট", { role: "emergency", icon: "bell" }),
-    ]);
-  }
-  rows.push([
-    cmd("pain_back_to_part", "অন্য জায়গা", { role: "page", icon: "arrowLeft" }),
-    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
-  ]);
-  return rows;
 }
 
 /**
@@ -909,10 +919,16 @@ export function buildHelpRows() {
   ];
 }
 
+const QUICK_REPLY_EXCLUDED_WORDS = new Set(
+  QUICK_REPLY_ROW.filter((k) => k.cmd === "quick_reply" || k.cmd === "quick_pain").map((k) =>
+    nfc(k.display)
+  )
+);
+
 /**
- * Build the complete scan matrix for the Write keyboard (Feature 2):
+ * Build the complete scan matrix for the Write keyboard (Feature 2 + sahay-pain-fix গ.2):
  * Row 0 = Quick Replies (হ্যাঁ | না | পানি | ব্যথা | ডাকুন) — 2 presses for "হ্যাঁ"!
- * Row 1 = Suggestions + (আরও / আগের ৫) — ডাকুন moved to Row 0
+ * Row 1 = Suggestions (excluding Row 0 quick-reply words to avoid duplicates) + (আরও / আগের ৫)
  * Row 2 = Reserved Smart Kar Row (empty [] when no consonant is active — zero jump!)
  * Rows 3..6 = 4 letter rows (Page 1) or 3 letter/conjunct rows (Page 2)
  * Final row = Unified 10-item Action Row
@@ -926,7 +942,10 @@ export function buildWriteRows({
   signPreview = null,
   boardMode = "full",
 } = {}) {
-  const allSugs = (suggestions || []).slice(0, 10);
+  const allSugs = (suggestions || [])
+    .map((w) => nfc(w))
+    .filter((w) => w && !QUICK_REPLY_EXCLUDED_WORDS.has(w))
+    .slice(0, 10);
   const useMorePage = allSugs.length > 5 && suggestionPage === 1;
   const pageWords = useMorePage ? allSugs.slice(5, 10) : allSugs.slice(0, 5);
   const suggestionRow = pageWords.map((word) => ({

@@ -46,98 +46,88 @@ export function getPainPartLabel(partId) {
   return PART_MAP.get(partId)?.label || "";
 }
 
+export function getPainPartLocative(partId) {
+  return PART_MAP.get(partId)?.locative || "";
+}
+
 export function getPainLevelLabel(levelId) {
   return LEVEL_MAP.get(levelId)?.label || "";
 }
 
 /**
- * Simple offline SVG body silhouette.
- * Patient RIGHT side = viewer LEFT (cx < 120); Patient LEFT side = viewer RIGHT (cx > 120).
- */
-export function buildBodyMapSvgMarkup() {
-  return `
-<svg class="bodymap-svg" viewBox="0 0 240 310" role="img" aria-label="মানবদেহের ছবি — বাম পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক">
-  <text x="16" y="20" class="bm-side-label">আপনার ডান</text>
-  <text x="224" y="20" text-anchor="end" class="bm-side-label">আপনার বাম</text>
-
-  <!-- Head -->
-  <circle class="bm-part" data-part="head" cx="120" cy="48" r="24" />
-  <!-- Neck -->
-  <rect class="bm-part" data-part="neck" x="108" y="72" width="24" height="18" rx="7" />
-  <!-- Chest -->
-  <rect class="bm-part" data-part="chest" x="80" y="92" width="80" height="44" rx="14" />
-  <!-- Stomach -->
-  <rect class="bm-part" data-part="stomach" x="84" y="138" width="72" height="36" rx="12" />
-  <!-- Waist -->
-  <rect class="bm-part" data-part="waist" x="86" y="176" width="68" height="22" rx="10" />
-  <!-- Back badge (behind torso cue) -->
-  <rect class="bm-part bm-back-chip" data-part="back" x="172" y="114" width="54" height="30" rx="10" />
-  <text x="199" y="134" text-anchor="middle" class="bm-chip-label">পিঠ</text>
-
-  <!-- Patient's RIGHT Arm (LEFT side of screen!) -->
-  <rect class="bm-part" data-part="right_arm" x="42" y="96" width="32" height="92" rx="14" />
-  <!-- Patient's LEFT Arm (RIGHT side of screen!) -->
-  <rect class="bm-part" data-part="left_arm" x="166" y="96" width="32" height="92" rx="14" opacity="0.22" />
-  <rect class="bm-part" data-part="left_arm" x="166" y="150" width="32" height="48" rx="14" />
-
-  <!-- Patient's RIGHT Leg (LEFT side of screen!) -->
-  <rect class="bm-part" data-part="right_leg" x="88" y="202" width="28" height="92" rx="12" />
-  <!-- Patient's LEFT Leg (RIGHT side of screen!) -->
-  <rect class="bm-part" data-part="left_leg" x="124" y="202" width="28" height="92" rx="12" />
-</svg>`.trim();
-}
-
-/**
- * Clean non-overlapping arm layout variant used in browser DOM (keeps arms clearly separated from পিঠ chip).
+ * Connected full-height Front & Back inline SVG silhouettes (offline, no floating পিঠ pill!).
+ * - Front figure: patient RIGHT = screen LEFT ("আপনার ডান"), patient LEFT = screen RIGHT ("আপনার বাম").
+ * - Back figure: patient LEFT = screen LEFT, patient RIGHT = screen RIGHT; holds `back` & `waist`.
  */
 export function buildCleanBodyMapSvgMarkup() {
   return `
-<svg class="bodymap-svg" viewBox="0 0 260 310" role="img" aria-label="মানবদেহের ছবি — বাঁ পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক">
-  <text x="12" y="20" class="bm-side-label">আপনার ডান</text>
-  <text x="248" y="20" text-anchor="end" class="bm-side-label">আপনার বাম</text>
+<div class="bm-dual-wrap">
+  <figure class="bm-figure">
+    <svg class="bodymap-svg" viewBox="-6 0 232 444" role="img" aria-label="শরীরের সামনের দিক — বাঁ পাশে আপনার ডান, ডান পাশে আপনার বাম">
+      <circle class="bm-part" data-part="head" cx="110" cy="42" r="34" />
+      <path class="bm-part" data-part="neck" d="M96 72h28v24H96z" />
+      <!-- Patient RIGHT arm (screen LEFT) -->
+      <path class="bm-part" data-part="right_arm" d="M66 100q-24 4-28 34l-16 112q-2 16 11 18t17-13l18-95z" />
+      <!-- Patient LEFT arm (screen RIGHT) -->
+      <path class="bm-part" data-part="left_arm" d="M154 100q24 4 28 34l16 112q2 16-11 18t-17-13l-18-95z" />
+      <!-- Front Torso: Chest & Stomach -->
+      <path class="bm-part" data-part="chest" d="M84 94h52q20 4 20 26l-5 56H69l-5-56q0-22 20-26z" />
+      <path class="bm-part" data-part="stomach" d="M69 176h82l3 84H66z" />
+      <!-- Patient RIGHT leg (screen LEFT) -->
+      <path class="bm-part" data-part="right_leg" d="M66 260h43l-5 160q0 14-14 14t-15-14z" />
+      <!-- Patient LEFT leg (screen RIGHT) -->
+      <path class="bm-part" data-part="left_leg" d="M111 260h43l-9 160q-1 14-15 14t-14-14z" />
+    </svg>
+    <figcaption class="bm-caption">সামনে</figcaption>
+    <div class="bm-lr-labels"><span>আপনার ডান</span><span>আপনার বাম</span></div>
+  </figure>
 
-  <!-- Head & Neck -->
-  <circle class="bm-part" data-part="head" cx="120" cy="48" r="24" />
-  <rect class="bm-part" data-part="neck" x="108" y="74" width="24" height="16" rx="7" />
+  <figure class="bm-figure">
+    <svg class="bodymap-svg" viewBox="-6 0 232 444" role="img" aria-label="শরীরের পেছনের দিক — পিঠ ও কোমর">
+      <circle class="bm-part" data-part="head" cx="110" cy="42" r="34" />
+      <path class="bm-part" data-part="neck" d="M96 72h28v24H96z" />
+      <!-- Back view: patient LEFT is on screen LEFT, patient RIGHT is on screen RIGHT -->
+      <path class="bm-part" data-part="left_arm" d="M66 100q-24 4-28 34l-16 112q-2 16 11 18t17-13l18-95z" />
+      <path class="bm-part" data-part="right_arm" d="M154 100q24 4 28 34l16 112q2 16-11 18t-17-13l-18-95z" />
+      <!-- Back Torso: Upper Back & Waist -->
+      <path class="bm-part" data-part="back" d="M84 94h52q20 4 20 26l-8 96H72l-8-96q0-22 20-26z" />
+      <path class="bm-part" data-part="waist" d="M72 216h76l6 44H66z" />
+      <path class="bm-part" data-part="left_leg" d="M66 260h43l-5 160q0 14-14 14t-15-14z" />
+      <path class="bm-part" data-part="right_leg" d="M111 260h43l-9 160q-1 14-15 14t-14-14z" />
+    </svg>
+    <figcaption class="bm-caption">পেছন</figcaption>
+    <div class="bm-lr-labels" aria-hidden="true"></div>
+  </figure>
+</div>`.trim();
+}
 
-  <!-- Torso -->
-  <rect class="bm-part" data-part="chest" x="82" y="93" width="76" height="42" rx="14" />
-  <rect class="bm-part" data-part="stomach" x="86" y="138" width="68" height="35" rx="12" />
-  <rect class="bm-part" data-part="waist" x="88" y="176" width="64" height="22" rx="10" />
-
-  <!-- Back indicator pill on side (clear of left arm!) -->
-  <g class="bm-back-group" data-part="back">
-    <rect class="bm-part" data-part="back" x="200" y="114" width="50" height="32" rx="10" />
-    <text x="225" y="135" text-anchor="middle" class="bm-chip-label">পিঠ</text>
-  </g>
-
-  <!-- Patient's RIGHT Arm (LEFT side of screen) -->
-  <rect class="bm-part" data-part="right_arm" x="46" y="98" width="28" height="90" rx="13" />
-  <!-- Patient's LEFT Arm (RIGHT side of screen) -->
-  <rect class="bm-part" data-part="left_arm" x="166" y="98" width="28" height="90" rx="13" />
-
-  <!-- Patient's RIGHT Leg (LEFT side of screen) -->
-  <rect class="bm-part" data-part="right_leg" x="88" y="202" width="28" height="92" rx="12" />
-  <!-- Patient's LEFT Leg (RIGHT side of screen) -->
-  <rect class="bm-part" data-part="left_leg" x="124" y="202" width="28" height="92" rx="12" />
-</svg>`.trim();
+export function buildBodyMapSvgMarkup() {
+  return buildCleanBodyMapSvgMarkup();
 }
 
 export function buildPainFaceSvg(levelId) {
   if (levelId === "mild") {
-    return `<svg class="pain-face-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="12.5" cy="14.5" r="1.8" fill="currentColor"/><circle cx="23.5" cy="14.5" r="1.8" fill="currentColor"/><path d="M12.5 22c1.6 2 3.5 3 5.5 3s3.9-1 5.5-3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    return `<svg class="pain-face-svg" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M14 17v.6M26 17v.6M14 27h12"/></svg>`;
   }
   if (levelId === "moderate") {
-    return `<svg class="pain-face-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="12.5" cy="14.5" r="1.8" fill="currentColor"/><circle cx="23.5" cy="14.5" r="1.8" fill="currentColor"/><line x1="12" y1="23" x2="24" y2="23" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    return `<svg class="pain-face-svg" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M14 17v.6M26 17v.6M14 28q6-4.5 12 0"/></svg>`;
   }
-  return `<svg class="pain-face-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M10.5 13l4 2.5M25.5 13l-4 2.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12.5" cy="16" r="1.6" fill="currentColor"/><circle cx="23.5" cy="16" r="1.6" fill="currentColor"/><path d="M12 25c1.7-2.6 3.7-3.8 6-3.8s4.3 1.2 6 3.8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+  return `<svg class="pain-face-svg" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="20" cy="20" r="17"/><path d="M11 13l6 2.2M29 13l-6 2.2M14 17v.6M26 17v.6M13 30q7-9 14 0"/></svg>`;
+}
+
+/**
+ * Highlight one or multiple body parts simultaneously (supports row scan AND cell scan!).
+ */
+export function highlightBodyParts(containerEl, partIds = []) {
+  if (!containerEl) return;
+  const set = new Set(Array.isArray(partIds) ? partIds.filter(Boolean) : partIds ? [partIds] : []);
+  containerEl.querySelectorAll(".bm-part").forEach((el) => {
+    el.classList.toggle("is-lit", set.has(el.dataset.part));
+  });
 }
 
 export function highlightBodyPart(containerEl, partId = "") {
-  if (!containerEl) return;
-  containerEl.querySelectorAll(".bm-part").forEach((el) => {
-    el.classList.toggle("is-lit", Boolean(partId && el.dataset.part === partId));
-  });
+  highlightBodyParts(containerEl, partId ? [partId] : []);
 }
 
 function getSafeStorage() {

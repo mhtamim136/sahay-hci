@@ -66,6 +66,7 @@
         </div>
 
         <div class="top-header-right">
+          <span id="call-status-pill" class="call-status-pill is-hidden" role="status" aria-live="polite"></span>
           <div id="auth-anchor" class="auth-anchor">
             <button id="btn-auth-header" class="top-btn" type="button" tabindex="-1" title="Google দিয়ে সরাসরি লগইন করুন">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
@@ -310,6 +311,17 @@
                     <span class="cg-row-ctl cg-row-ctl--range">
                       <input id="set-max-dwell" class="cg-range" type="range" min="1000" max="3000" step="100" />
                       <span class="cg-val-pill"><span id="val-max-dwell">২৫০০</span> ms</span>
+                    </span>
+                  </label>
+
+                  <label class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>ব্যথার ডাক বাতিলের সময়</strong>
+                      <small>অল্প ও মাঝারি ব্যথা পাঠানোর আগে বাতিলের সুযোগ (০ হলে সাথে সাথে যাবে)</small>
+                    </span>
+                    <span class="cg-row-ctl cg-row-ctl--range">
+                      <input id="set-pain-cancel-sec" class="cg-range" type="range" min="0" max="10" step="1" />
+                      <span class="cg-val-pill"><span id="val-pain-cancel-sec">৪</span> সেকেন্ড</span>
                     </span>
                   </label>
                 </div>
@@ -677,15 +689,22 @@
     </div>
   </div>
 
-  <!-- Scannable SVG Body Map Pain Picker Overlay (Feature 3) -->
-  <div id="overlay-pain" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="কোথায় ব্যথা করছে">
-    <div class="overlay-card pain-overlay-card">
+  <!-- Full-Screen SVG Body Map Pain Picker Overlay (Feature 3 + sahay-pain-fix) -->
+  <div id="overlay-pain" class="overlay-backdrop overlay-backdrop--fullscreen is-hidden" role="dialog" aria-modal="true" aria-label="কোথায় ব্যথা করছে">
+    <div id="pain-overlay-card" class="overlay-card pain-overlay-card" data-pain-step="part">
       <div class="pain-overlay-header">
         <h2 id="pain-overlay-title" class="overlay-title">কোথায় ব্যথা করছে?</h2>
-        <p id="pain-overlay-desc" class="overlay-desc">বাঁ পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক।</p>
+        <span id="pain-step-badge" class="pain-step-badge">ধাপ ১/২</span>
       </div>
-      <div class="pain-modal-grid">
+      <div id="pain-modal-grid" class="pain-modal-grid">
         <div id="pain-bodymap-mount" class="bodymap-mount"></div>
+        <div id="pain-countdown-panel" class="pain-countdown-panel is-hidden" aria-live="assertive">
+          <p id="pain-countdown-text" class="pain-countdown-text">আমার পেটে মাঝারি ব্যথা করছে</p>
+          <div class="pain-track" aria-hidden="true">
+            <div id="pain-countdown-fill" class="pain-track-fill"></div>
+          </div>
+          <p id="pain-countdown-label" class="pain-countdown-label">৪ সেকেন্ড পরে ফোনে যাবে</p>
+        </div>
         <div id="pain-rows" class="scan-rows pain-rows-col"></div>
       </div>
     </div>

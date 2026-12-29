@@ -149,6 +149,18 @@ export function createKeyButton(item, signPreview = null) {
   labelSpan.textContent = item.display;
   btn.appendChild(labelSpan);
 
+  if (Number.isFinite(item.bars) && item.bars > 0) {
+    const barsWrap = document.createElement("span");
+    barsWrap.className = "pain-bars";
+    barsWrap.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 3; i++) {
+      const seg = document.createElement("i");
+      if (i < item.bars) seg.classList.add("is-filled");
+      barsWrap.appendChild(seg);
+    }
+    btn.appendChild(barsWrap);
+  }
+
   if (item.isToggle) {
     const sw = document.createElement("span");
     sw.className = "toggle-sw";
