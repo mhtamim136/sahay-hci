@@ -74,6 +74,8 @@ import {
   pullUserCloudData,
   pushUserSettings,
   pushUserPhrases,
+  pushUserTelegramCode,
+  clearUserTelegramCode,
   flushNgramDeltas,
   clearUserCloudData,
   formatFirebaseErrorBn,
@@ -1137,6 +1139,16 @@ async function syncAfterLogin(user) {
       if (currentTab === "phrases") rebuildPhraseBoard();
     } else if (phraseCategories.length > 0) {
       await pushUserPhrases(user.uid, phraseCategories).catch(() => {});
+    }
+    // Telegram pairing code stays saved across devices until explicitly removed by the user!
+    if (remote.telegramCode) {
+      const saved = saveTelegramCode(remote.telegramCode);
+      if (saved.ok) {
+        telegramCode = saved.code;
+        syncTelegramUI("আপনার Google অ্যাকাউন্ট থেকে Telegram কোড ফিরে এসেছে।", false);
+      }
+    } else if (telegramCode) {
+      await pushUserTelegramCode(user.uid, telegramCode).catch(() => {});
     }
     refreshSuggestions({ immediateRow0: true, immediateGrid: currentTab === "write" });
     updateAccountUI();
@@ -2844,7 +2856,7 @@ async function dispatchTelegramCall({ type = "call", test = false, painPart = ""
   return res;
 }
 
-dom.btnTelegramSave?.addEventListener("click", () => {
+dom.btnTelegramSave?.addEventListener("click", async () => {
   const raw = dom.inputTelegramCode?.value || "";
   const saved = saveTelegramCode(raw);
   if (!saved.ok) {
@@ -2854,7 +2866,16 @@ dom.btnTelegramSave?.addEventListener("click", () => {
   }
   telegramCode = saved.code;
   if (dom.inputTelegramCode) dom.inputTelegramCode.value = telegramCode;
-  syncTelegramUI("কোড সংরক্ষিত হয়েছে। এখন ‘পরীক্ষামূলক ডাক’ দিয়ে ফোনে যাচাই করুন।", false);
+  if (currentUser?.uid) {
+    try {
+      await pushUserTelegramCode(currentUser.uid, telegramCode);
+      syncTelegramUI("কোড সংরক্ষিত ও আপনার Google অ্যাকাউন্টে সিঙ্ক হয়েছে — অন্য ডিভাইসেও পাওয়া যাবে।", false);
+    } catch {
+      syncTelegramUI("কোড এই ডিভাইসে সংরক্ষিত হয়েছে (ক্লাউড সিঙ্ক পরে হবে)।", false);
+    }
+  } else {
+    syncTelegramUI("কোড সংরক্ষিত হয়েছে। Google-এ লগইন থাকলে অন্য ডিভাইসেও স্বয়ংক্রিয়ভাবে থাকবে।", false);
+  }
   showFeedback("Telegram কোড সংরক্ষিত হয়েছে।", false, { icon: "check" });
   dom.btnTelegramSave.blur();
 });
@@ -2869,11 +2890,20 @@ dom.btnTelegramTest?.addEventListener("click", async () => {
   }
 });
 
-dom.btnTelegramRemove?.addEventListener("click", () => {
+dom.btnTelegramRemove?.addEventListener("click", async () => {
   clearTelegramCode();
   telegramCode = "";
   if (dom.inputTelegramCode) dom.inputTelegramCode.value = "";
-  syncTelegramUI("সংযোগ মুছে ফেলা হয়েছে। এই ডিভাইস থেকে আর ফোনে ডাক যাবে না।", false);
+  if (currentUser?.uid) {
+    try {
+      await clearUserTelegramCode(currentUser.uid);
+      syncTelegramUI("সংযোগ এই ডিভাইস ও Google অ্যাকাউন্ট থেকে মুছে ফেলা হয়েছে।", false);
+    } catch {
+      syncTelegramUI("এই ডিভাইস থেকে মুছে গেছে (ক্লাউড থেকে মুছতে ইন্টারনেট দেখুন)।", true);
+    }
+  } else {
+    syncTelegramUI("সংযোগ মুছে ফেলা হয়েছে। এই ডিভাইস থেকে আর ফোনে ডাক যাবে না।", false);
+  }
   showFeedback("Telegram সংযোগ মুছে ফেলা হয়েছে।");
   dom.btnTelegramRemove.blur();
 });

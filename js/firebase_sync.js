@@ -11,6 +11,7 @@
 import { sanitizeNgramModel, mergeNgramModels, hasAnyTrainingData } from "./personal_model.js";
 import { sanitizeCategories } from "./phrases.js";
 import { sanitizeSettings, GEMINI_CONSENT_VERSION } from "./storage.js";
+import { normalizePairingCode, isValidPairingCodeFormat } from "./call_client.js";
 
 const FIREBASE_VERSION = "11.4.0";
 const AUTH_HINT_KEY = "sahay_auth_hint_v1";
@@ -313,26 +314,49 @@ function userDocRef(db, fsMod, uid, docId) {
 }
 
 /**
- * Pull settings, custom phrases, and personal n-grams for the signed-in user.
+ * Pull settings, custom phrases, personal n-grams, and Telegram pairing code for the signed-in user.
  */
 export async function pullUserCloudData(uid) {
   const { db, mods: m } = await ensureFirebase();
   const fs = m.fsMod;
-  const [setSnap, phrSnap, ngSnap] = await Promise.all([
+  const [setSnap, phrSnap, ngSnap, tgSnap] = await Promise.all([
     fs.getDoc(userDocRef(db, fs, uid, "settings")),
     fs.getDoc(userDocRef(db, fs, uid, "phrases")),
     fs.getDoc(userDocRef(db, fs, uid, "ngrams")),
+    fs.getDoc(userDocRef(db, fs, uid, "telegram")),
   ]);
   const rawRemoteSettings = setSnap.exists() ? (setSnap.data()?.settings || {}) : null;
   const settingsMigrated = Boolean(
     rawRemoteSettings && Number(rawRemoteSettings.geminiConsentV) !== GEMINI_CONSENT_VERSION
   );
+  const rawTg = tgSnap.exists() ? normalizePairingCode(tgSnap.data()?.code || "") : "";
   return {
     settings: rawRemoteSettings ? sanitizeSettings(rawRemoteSettings) : null,
     settingsMigrated,
     phrases: phrSnap.exists() ? sanitizeCategories(phrSnap.data()?.categories || []) : null,
     ngrams: ngSnap.exists() ? sanitizeNgramModel(ngSnap.data() || {}) : null,
+    telegramCode: isValidPairingCodeFormat(rawTg) ? rawTg : "",
   };
+}
+
+export async function pushUserTelegramCode(uid, rawCode) {
+  const clean = normalizePairingCode(rawCode);
+  if (!uid || !isValidPairingCodeFormat(clean)) return { saved: false };
+  const { db, mods: m } = await ensureFirebase();
+  const fs = m.fsMod;
+  await fs.setDoc(userDocRef(db, fs, uid, "telegram"), {
+    code: clean,
+    updatedAt: Date.now(),
+  });
+  return { saved: true, code: clean };
+}
+
+export async function clearUserTelegramCode(uid) {
+  if (!uid) return { deleted: false };
+  const { db, mods: m } = await ensureFirebase();
+  const fs = m.fsMod;
+  await fs.deleteDoc(userDocRef(db, fs, uid, "telegram"));
+  return { deleted: true };
 }
 
 export async function pushUserSettings(uid, settings) {

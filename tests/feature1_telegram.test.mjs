@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   base32Encode,
   createPairingCode,
@@ -188,6 +191,18 @@ await run("call_client handles cooldown, missing code, and offline/network failu
   });
   assert.equal(failed.ok, false);
   assert.equal(failed.reason, "network_error");
+});
+
+await run("Telegram pairing code syncs to users/{uid}/data/telegram and survives history clear", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const fbSrc = fs.readFileSync(path.join(root, "js", "firebase_sync.js"), "utf-8");
+  assert.equal(fbSrc.includes('userDocRef(db, fs, uid, "telegram")'), true);
+  assert.equal(fbSrc.includes("export async function pushUserTelegramCode"), true);
+  assert.equal(fbSrc.includes("export async function clearUserTelegramCode"), true);
+
+  // clearUserCloudData must NOT delete users/{uid}/data/telegram (only explicit remove button deletes it)
+  const clearBlock = fbSrc.slice(fbSrc.indexOf("export async function clearUserCloudData"));
+  assert.equal(clearBlock.includes('"telegram"'), false);
 });
 
 console.log("\nAll Feature 1 (Telegram Call) tests passed!");
