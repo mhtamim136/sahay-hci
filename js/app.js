@@ -72,6 +72,12 @@ import {
   clearUserCloudData,
   formatFirebaseErrorBn,
 } from "./firebase_sync.js";
+import {
+  loadTelegramCode,
+  saveTelegramCode,
+  clearTelegramCode,
+  sendPhoneCall,
+} from "./call_client.js";
 import { BanglaTTS } from "./tts.js";
 import { AdaptiveController } from "./adaptive.js";
 import { buildDocxBlob } from "./export_docx.js";
@@ -152,6 +158,8 @@ const geminiCache = new Map();
 const GEMINI_CACHE_TTL_MS = 10 * 60 * 1000;
 const GEMINI_CLIENT_TIMEOUT_MS = 3500;
 let lastWriteWordPrev = "";
+
+let telegramCode = loadTelegramCode();
 
 // Practice state
 let practiceMode = "frequency_prediction";
@@ -291,6 +299,12 @@ const dom = {
   cgClearConfirm: document.getElementById("cg-clear-confirm"),
   btnCgClearCancel: document.getElementById("btn-cg-clear-cancel"),
   btnCgClearConfirm: document.getElementById("btn-cg-clear-confirm"),
+  inputTelegramCode: document.getElementById("input-telegram-code"),
+  btnTelegramSave: document.getElementById("btn-telegram-save"),
+  btnTelegramTest: document.getElementById("btn-telegram-test"),
+  btnTelegramRemove: document.getElementById("btn-telegram-remove"),
+  telegramStatusPill: document.getElementById("telegram-status-pill"),
+  telegramFeedbackNote: document.getElementById("telegram-feedback-note"),
   // Help & Guide DOM
   helpScanRows: document.getElementById("help-scan-rows"),
   btnReplayGuide: document.getElementById("btn-replay-guide"),
@@ -1630,6 +1644,9 @@ function handleSelectItem(item, meta) {
       } else {
         showFeedback("৩ বার সতর্কতা রিং বাজানো হয়েছে।", true, { icon: "bell" });
       }
+      if (telegramCode) {
+        dispatchTelegramCall({ type: "call" });
+      }
       return "continue";
     }
 
@@ -2576,6 +2593,83 @@ dom.btnGoogleLogout?.addEventListener("click", async () => {
   showFeedback("লগআউট সম্পন্ন — অতিথি মোডে চলছে।");
   dom.btnGoogleLogout.blur();
 });
+function syncTelegramUI(noteMsg = "", isError = false) {
+  if (dom.inputTelegramCode && document.activeElement !== dom.inputTelegramCode) {
+    dom.inputTelegramCode.value = telegramCode || "";
+  }
+  if (dom.telegramStatusPill) {
+    dom.telegramStatusPill.textContent = telegramCode ? "সংযুক্ত" : "সংযুক্ত নয়";
+  }
+  dom.btnTelegramRemove?.classList.toggle("is-hidden", !telegramCode);
+  if (dom.telegramFeedbackNote && noteMsg) {
+    dom.telegramFeedbackNote.classList.toggle("is-error", isError);
+    dom.telegramFeedbackNote.textContent = noteMsg;
+  }
+}
+
+async function dispatchTelegramCall({ type = "call", test = false, painPart = "", painLevel = "" } = {}) {
+  if (!telegramCode) {
+    if (test) {
+      const msg = "আগে @sahay_call_bot থেকে পাওয়া কোডটি লিখে সংরক্ষণ করুন।";
+      syncTelegramUI(msg, true);
+      showFeedback(msg, true);
+    }
+    return { ok: false, reason: "no_code" };
+  }
+  const res = await sendPhoneCall({ code: telegramCode, type, test, painPart, painLevel });
+  if (res.ok) {
+    const okMsg = "ফোনে ডাক পাঠানো হয়েছে";
+    if (test) syncTelegramUI("পরীক্ষামূলক ডাক পাঠানো হয়েছে — ফোনে Telegram চেক করুন।", false);
+    showFeedback(okMsg, false, { icon: "bell", durationMs: 3600 });
+  } else if (res.reason === "cooldown") {
+    const cdMsg = `স্থানীয় ডাক বাজানো হয়েছে (পরের ফোন ডাক ${toBnDigits(res.retryAfterSec)} সেকেন্ড পরে)`;
+    showFeedback(cdMsg, false, { icon: "bell", durationMs: 3600 });
+  } else if (res.reason === "invalid_code") {
+    const badMsg = "কোডটি সঠিক নয় — @sahay_call_bot থেকে নতুন কোড নিয়ে সংরক্ষণ করুন।";
+    if (test) syncTelegramUI(badMsg, true);
+    showFeedback(badMsg, true, { icon: "bell", durationMs: 4200 });
+  } else {
+    const failMsg = "ফোনে যায়নি, ইন্টারনেট দেখুন";
+    if (test) syncTelegramUI(failMsg, true);
+    showFeedback(failMsg, true, { icon: "bell", durationMs: 4200 });
+  }
+  return res;
+}
+
+dom.btnTelegramSave?.addEventListener("click", () => {
+  const raw = dom.inputTelegramCode?.value || "";
+  const saved = saveTelegramCode(raw);
+  if (!saved.ok) {
+    syncTelegramUI("কোডের ধরন সঠিক নয়। উদাহরণ: 123456789-ABCD2345", true);
+    showFeedback("সঠিক Telegram কোড লিখুন।", true);
+    return;
+  }
+  telegramCode = saved.code;
+  if (dom.inputTelegramCode) dom.inputTelegramCode.value = telegramCode;
+  syncTelegramUI("কোড সংরক্ষিত হয়েছে। এখন ‘পরীক্ষামূলক ডাক’ দিয়ে ফোনে যাচাই করুন।", false);
+  showFeedback("Telegram কোড সংরক্ষিত হয়েছে।", false, { icon: "check" });
+  dom.btnTelegramSave.blur();
+});
+
+dom.btnTelegramTest?.addEventListener("click", async () => {
+  dom.btnTelegramTest.disabled = true;
+  try {
+    await dispatchTelegramCall({ test: true });
+  } finally {
+    dom.btnTelegramTest.disabled = false;
+    dom.btnTelegramTest.blur();
+  }
+});
+
+dom.btnTelegramRemove?.addEventListener("click", () => {
+  clearTelegramCode();
+  telegramCode = "";
+  if (dom.inputTelegramCode) dom.inputTelegramCode.value = "";
+  syncTelegramUI("সংযোগ মুছে ফেলা হয়েছে। এই ডিভাইস থেকে আর ফোনে ডাক যাবে না।", false);
+  showFeedback("Telegram সংযোগ মুছে ফেলা হয়েছে।");
+  dom.btnTelegramRemove.blur();
+});
+
 dom.btnClearMyData?.addEventListener("click", () => {
   dom.cgClearConfirm?.classList.remove("is-hidden");
 });
@@ -2609,6 +2703,7 @@ dom.btnCgClearConfirm?.addEventListener("click", () => {
 async function initApp() {
   applyVisualSettings(settings);
   updateAccountUI();
+  syncTelegramUI();
   updateTtsStatus(tts.state);
   populateVoiceSelect(dom, tts, settings.voiceURI);
   renderEditor();

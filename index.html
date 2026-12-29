@@ -518,6 +518,30 @@
               </div>
 
               <div class="cg-group">
+                <h3 class="cg-group-label">ফোনে ডাক (Telegram)</h3>
+                <div class="cg-row-list">
+                  <div class="cg-row">
+                    <span class="cg-row-info">
+                      <strong>সংযুক্তি কোড (@sahay_call_bot)</strong>
+                      <small>Telegram-এ @sahay_call_bot খুলে /start চাপলে যে কোডটি আসবে, তা এখানে লিখুন</small>
+                    </span>
+                    <span class="cg-row-ctl">
+                      <input id="input-telegram-code" class="cg-input" type="text" placeholder="123456789-ABCD2345" autocomplete="off" spellcheck="false" />
+                    </span>
+                  </div>
+                </div>
+                <div class="cg-inline-tools">
+                  <button id="btn-telegram-save" class="btn-primary" type="button">সংরক্ষণ করুন</button>
+                  <button id="btn-telegram-test" class="btn-utility" type="button">পরীক্ষামূলক ডাক</button>
+                  <button id="btn-telegram-remove" class="btn-utility btn-utility--danger is-hidden" type="button">সংযোগ মুছুন</button>
+                  <span id="telegram-status-pill" class="status-pill">সংযুক্ত নয়</span>
+                </div>
+                <p id="telegram-feedback-note" class="cg-helper-copy">
+                  <strong>জরুরি নির্দেশনা:</strong> এই চ্যাটের নোটিফিকেশন জোরে রাখুন এবং Do Not Disturb-এ ছাড় দিন। এটি নিশ্চিত জরুরি অ্যালার্ম নয় — ইন্টারনেট বা ফোন বন্ধ থাকলে ডাক পৌঁছাবে না। রোগীর পাশে সাধারণ ঘণ্টা বা অন্য ব্যবস্থা রাখুন।
+                </p>
+              </div>
+
+              <div class="cg-group">
                 <h3 class="cg-group-label">AI ও ডেটা</h3>
                 <div class="cg-row-list">
                   <label class="cg-row">
