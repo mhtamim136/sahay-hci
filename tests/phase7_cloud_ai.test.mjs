@@ -14,7 +14,13 @@ import {
 } from "../js/personal_model.js";
 import { suggestLocal, mergeSuggestions } from "../js/predictor.js";
 import { DEFAULT_SETTINGS, STORAGE_KEY, loadSettings, saveSettings, sanitizeSettings, computePatientStepDwell, GEMINI_CONSENT_VERSION } from "../js/storage.js";
-import { getEffectiveAuthDomain, PROD_APP_DOMAIN } from "../js/firebase_sync.js";
+import {
+  getEffectiveAuthDomain,
+  PROD_APP_DOMAIN,
+  loadCachedAuthProfile,
+  saveCachedAuthProfile,
+  clearCachedAuthProfile,
+} from "../js/firebase_sync.js";
 import { buildSettingsRows } from "../js/layout.js";
 import geminiHandler, {
   sanitizeLastWords,
@@ -285,6 +291,30 @@ await run("Firebase redirect proxy config (vercel.json), authDomain helper, and 
 
   const sw = fs.readFileSync(path.join(root, "sw.js"), "utf-8");
   assert.equal(sw.includes('url.pathname.startsWith("/__/")'), true);
+
+  // Cached auth display profile round-trip (prevents flash & redundant redirect)
+  const prevLs = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => mem.get(k) ?? null,
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  try {
+    assert.equal(loadCachedAuthProfile(), null);
+    saveCachedAuthProfile({ uid: "u123", displayName: "Tamim", email: "t@example.com", accessToken: "SHOULD_NOT_STORE" });
+    assert.deepEqual(loadCachedAuthProfile(), { uid: "u123", displayName: "Tamim", email: "t@example.com" });
+    clearCachedAuthProfile();
+    assert.equal(loadCachedAuthProfile(), null);
+  } finally {
+    globalThis.localStorage = prevLs;
+  }
+
+  // signInWithGoogle must guard existing auth.currentUser before opening popup/redirect
+  const fbSrc = fs.readFileSync(path.join(root, "js", "firebase_sync.js"), "utf-8");
+  const idxGuard = fbSrc.indexOf("if (auth.currentUser)");
+  const idxPopup = fbSrc.indexOf("signInWithPopup(auth, provider)");
+  assert.ok(idxGuard > 0 && idxPopup > idxGuard, "Expected auth.currentUser guard before signInWithPopup");
 });
 
 console.log("\nAll Phase 7 (Personal Bigram, Sync, Gemini) tests passed!");

@@ -62,6 +62,11 @@ import {
 } from "./personal_model.js";
 import {
   preloadFirebase,
+  hasAuthSessionHint,
+  loadCachedAuthProfile,
+  saveCachedAuthProfile,
+  clearCachedAuthProfile,
+  resolveCurrentAuthUser,
   checkRedirectLoginResult,
   subscribeAuthIfHinted,
   signInWithGoogle,
@@ -169,6 +174,8 @@ let lastDeletedPhraseBackup = null;
 let personalModel = loadPersonalModel();
 let pendingNgramDelta = loadPendingDelta();
 let currentUser = null;
+let cachedAuthProfile = loadCachedAuthProfile();
+let authRestoring = hasAuthSessionHint() || Boolean(cachedAuthProfile);
 let cloudSyncTimer = null;
 let settingsSyncTimer = null;
 let phrasesSyncTimer = null;
@@ -857,6 +864,10 @@ function refreshSuggestions({ immediateRow0 = false, immediateGrid = false } = {
   }
 }
 
+function getDisplayUser() {
+  return currentUser || cachedAuthProfile || null;
+}
+
 function getUserInitial(user) {
   const src = String(user?.displayName || user?.email || "গ").trim();
   return src ? src[0].toUpperCase() : "গ";
@@ -876,7 +887,7 @@ function closeAccountPopover({ resumeScan = false } = {}) {
 }
 
 function openAccountPopover() {
-  if (!currentUser || !dom.accountPopover) return;
+  if (!getDisplayUser() || !dom.accountPopover) return;
   dom.acctPopConfirm?.classList.add("is-hidden");
   dom.accountPopover.classList.remove("is-hidden");
   if (!caregiverMode) getActiveScanner()?.pause("account_popover");
@@ -886,11 +897,12 @@ function openAccountPopover() {
 function updateAccountUI(statusMsg = "", isError = false) {
   const wc = Object.keys(personalModel.words || {}).length;
   const bc = Object.keys(personalModel.bigrams || {}).length;
-  const initial = currentUser ? getUserInitial(currentUser) : "গ";
+  const activeUser = getDisplayUser();
+  const initial = activeUser ? getUserInitial(activeUser) : "গ";
 
   if (dom.btnAuthHeader) {
-    if (currentUser) {
-      const shortName = (currentUser.displayName || currentUser.email || "অ্যাকাউন্ট").split(/\s+/)[0].slice(0, 12);
+    if (activeUser) {
+      const shortName = (activeUser.displayName || activeUser.email || "অ্যাকাউন্ট").split(/\s+/)[0].slice(0, 12);
       dom.btnAuthHeader.classList.add("is-signed-in");
       dom.btnAuthHeader.textContent = "";
       const chip = document.createElement("span");
@@ -900,7 +912,11 @@ function updateAccountUI(statusMsg = "", isError = false) {
       const lbl = document.createElement("span");
       lbl.textContent = shortName;
       dom.btnAuthHeader.append(chip, lbl);
-      dom.btnAuthHeader.title = `${currentUser.displayName || ""} (${currentUser.email || ""})`;
+      dom.btnAuthHeader.title = `${activeUser.displayName || ""} (${activeUser.email || ""})`;
+    } else if (authRestoring) {
+      dom.btnAuthHeader.classList.add("is-signed-in");
+      setInlineIconLabel(dom.btnAuthHeader, "user", "যাচাই হচ্ছে…", 15);
+      dom.btnAuthHeader.title = "লগইন অবস্থা যাচাই করা হচ্ছে…";
     } else {
       dom.btnAuthHeader.classList.remove("is-signed-in");
       setInlineIconLabel(dom.btnAuthHeader, "user", "Google দিয়ে লগইন", 15);
@@ -909,24 +925,26 @@ function updateAccountUI(statusMsg = "", isError = false) {
     }
   }
   if (dom.acctPopAvatar) dom.acctPopAvatar.textContent = initial;
-  if (dom.acctPopName) dom.acctPopName.textContent = currentUser?.displayName || "Google অ্যাকাউন্ট";
-  if (dom.acctPopEmail) dom.acctPopEmail.textContent = currentUser?.email || "";
+  if (dom.acctPopName) dom.acctPopName.textContent = activeUser?.displayName || "Google অ্যাকাউন্ট";
+  if (dom.acctPopEmail) dom.acctPopEmail.textContent = activeUser?.email || "";
   if (dom.acctPopStatus) {
     dom.acctPopStatus.textContent = statusMsg
       ? statusMsg
-      : `সিঙ্ক চালু · শেখা শব্দ: ${toBnDigits(wc)} · জোড়া: ${toBnDigits(bc)}`;
+      : authRestoring && !currentUser
+        ? "অ্যাকাউন্ট সিঙ্ক যাচাই হচ্ছে…"
+        : `সিঙ্ক চালু · শেখা শব্দ: ${toBnDigits(wc)} · জোড়া: ${toBnDigits(bc)}`;
   }
   if (dom.accountAvatarLg) dom.accountAvatarLg.textContent = initial;
   if (dom.accountStatusTitle) {
-    dom.accountStatusTitle.textContent = currentUser
-      ? `${currentUser.displayName || currentUser.email || "Google অ্যাকাউন্ট"}`
+    dom.accountStatusTitle.textContent = activeUser
+      ? `${activeUser.displayName || activeUser.email || "Google অ্যাকাউন্ট"}`
       : "অতিথি মোড (স্থানীয়ভাবে সংরক্ষিত)";
   }
   if (dom.accountStatusDesc) {
     dom.accountStatusDesc.classList.toggle("is-error", Boolean(statusMsg && isError));
     if (statusMsg) {
       dom.accountStatusDesc.textContent = statusMsg;
-    } else if (currentUser) {
+    } else if (activeUser) {
       dom.accountStatusDesc.textContent =
         "ক্লাউড সিঙ্ক চালু — শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হচ্ছে। পুরো বাক্য কখনোই সিঙ্ক হয় না।";
     } else {
@@ -934,9 +952,9 @@ function updateAccountUI(statusMsg = "", isError = false) {
         "লগইন না করলেও সবকিছু স্বাভাবিকভাবে চলে। Google দিয়ে লগইন করলে শুধু সেটিংস, ফ্রেজ ও শব্দের জোড়া (bigram count) সিঙ্ক হয় — পুরো বাক্য কখনোই সিঙ্ক হয় না।";
     }
   }
-  dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(currentUser));
-  dom.btnCloudSync?.classList.toggle("is-hidden", !currentUser);
-  dom.btnGoogleLogout?.classList.toggle("is-hidden", !currentUser);
+  dom.btnGoogleLogin?.classList.toggle("is-hidden", Boolean(activeUser));
+  dom.btnCloudSync?.classList.toggle("is-hidden", !activeUser);
+  dom.btnGoogleLogout?.classList.toggle("is-hidden", !activeUser);
   syncCaregiverControls(dom, settings, personalModel);
 }
 
@@ -1074,7 +1092,13 @@ async function maybeFetchGeminiSuggestions(localList) {
 
 async function syncAfterLogin(user) {
   currentUser = user;
-  if (!user) {
+  authRestoring = false;
+  if (user) {
+    saveCachedAuthProfile(user);
+    cachedAuthProfile = loadCachedAuthProfile();
+  } else {
+    clearCachedAuthProfile();
+    cachedAuthProfile = null;
     updateAccountUI();
     return;
   }
@@ -2666,13 +2690,42 @@ async function handleClearMyData() {
 }
 
 dom.btnAuthHeader?.addEventListener("pointerenter", () => preloadFirebase(), { passive: true });
-dom.btnAuthHeader?.addEventListener("click", (e) => {
+dom.btnAuthHeader?.addEventListener("click", async (e) => {
   e.stopPropagation();
-  if (currentUser) {
-    if (isAccountPopoverOpen()) closeAccountPopover({ resumeScan: true });
-    else openAccountPopover();
+  // Already signed in: ALWAYS open the Account Popover (never go to login page!)
+  if (currentUser || cachedAuthProfile) {
+    if (isAccountPopoverOpen()) {
+      closeAccountPopover({ resumeScan: true });
+    } else {
+      openAccountPopover();
+      // If still restoring from IndexedDB, confirm session quietly in background
+      if (!currentUser) {
+        const realUser = await resolveCurrentAuthUser().catch(() => null);
+        authRestoring = false;
+        if (realUser) {
+          syncAfterLogin(realUser);
+        } else {
+          cachedAuthProfile = null;
+          clearCachedAuthProfile();
+          closeAccountPopover({ resumeScan: false });
+          updateAccountUI();
+        }
+      }
+    }
     dom.btnAuthHeader.blur();
     return;
+  }
+  // Restoring session (hint set, profile missing): verify before ever opening Google login!
+  if (authRestoring || hasAuthSessionHint()) {
+    const realUser = await resolveCurrentAuthUser().catch(() => null);
+    authRestoring = false;
+    if (realUser) {
+      await syncAfterLogin(realUser);
+      openAccountPopover();
+      dom.btnAuthHeader.blur();
+      return;
+    }
+    updateAccountUI();
   }
   handleDirectGoogleLogin(dom.btnAuthHeader);
 });
@@ -2685,11 +2738,13 @@ document.addEventListener("click", (e) => {
 });
 
 dom.btnPopSync?.addEventListener("click", async () => {
-  if (!currentUser) return;
+  const user = currentUser || (await resolveCurrentAuthUser().catch(() => null));
+  if (!user) { closeAccountPopover({ resumeScan: true }); return; }
+  currentUser = user;
   dom.btnPopSync.disabled = true;
   try {
     await flushPendingNgramsNow();
-    await syncAfterLogin(currentUser);
+    await syncAfterLogin(user);
   } finally {
     dom.btnPopSync.disabled = false;
     closeAccountPopover({ resumeScan: true });
@@ -2716,6 +2771,8 @@ dom.btnPopLogout?.addEventListener("click", async () => {
   await flushPendingNgramsNow();
   await signOutAccount();
   currentUser = null;
+  cachedAuthProfile = null;
+  authRestoring = false;
   closeAccountPopover({ resumeScan: true });
   updateAccountUI();
   showFeedback("লগআউট সম্পন্ন — অতিথি মোডে চলছে।");
@@ -2738,6 +2795,8 @@ dom.btnGoogleLogout?.addEventListener("click", async () => {
   await flushPendingNgramsNow();
   await signOutAccount();
   currentUser = null;
+  cachedAuthProfile = null;
+  authRestoring = false;
   updateAccountUI();
   showFeedback("লগআউট সম্পন্ন — অতিথি মোডে চলছে।");
   dom.btnGoogleLogout.blur();
@@ -2943,6 +3002,8 @@ async function initApp() {
   preloadFirebase();
   const redirectState = await checkRedirectLoginResult().catch((err) => {
     const msg = formatFirebaseErrorBn(err);
+    authRestoring = false;
+    cachedAuthProfile = null;
     updateAccountUI(msg, true);
     showFeedback(msg, true, { durationMs: 4500 });
     return { pending: false, user: null, emptyAfterRedirect: false };
@@ -2950,14 +3011,26 @@ async function initApp() {
   if (redirectState?.user) {
     syncAfterLogin(redirectState.user);
   } else if (redirectState?.emptyAfterRedirect) {
+    authRestoring = false;
+    cachedAuthProfile = null;
+    clearCachedAuthProfile();
     const msg = "Redirect লগইন টিকেনি — ব্রাউজারের popup অনুমোদন করে আবার ‘Google দিয়ে লগইন’ চাপুন।";
     updateAccountUI(msg, true);
     showFeedback(msg, true, { durationMs: 5500 });
   }
   subscribeAuthIfHinted((u) => {
+    authRestoring = false;
     if (u && (!currentUser || currentUser.uid !== u.uid)) syncAfterLogin(u);
-    else if (!u && currentUser) { currentUser = null; updateAccountUI(); }
+    else if (!u) {
+      currentUser = null;
+      cachedAuthProfile = null;
+      clearCachedAuthProfile();
+      updateAccountUI();
+    }
   }, { force: Boolean(redirectState?.pending) });
 }
+
+// Paint account state synchronously at module load so signed-in users never see "Google দিয়ে লগইন" flash
+updateAccountUI();
 
 initApp();

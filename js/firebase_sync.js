@@ -14,6 +14,7 @@ import { sanitizeSettings, GEMINI_CONSENT_VERSION } from "./storage.js";
 
 const FIREBASE_VERSION = "11.4.0";
 const AUTH_HINT_KEY = "sahay_auth_hint_v1";
+const AUTH_PROFILE_KEY = "sahay_auth_profile_v1";
 const REDIRECT_PENDING_KEY = "sahay_redirect_pending_v1";
 export const PROD_APP_DOMAIN = "sahay-bangla.vercel.app";
 /**
@@ -62,6 +63,53 @@ function setAuthSessionHint(flag) {
   try {
     if (flag) localStorage.setItem(AUTH_HINT_KEY, "1");
     else localStorage.removeItem(AUTH_HINT_KEY);
+  } catch {
+    // Ignore storage block
+  }
+}
+
+/**
+ * Non-sensitive display cache so refreshing while signed in never flashes
+ * "Google দিয়ে লগইন" or triggers a redundant login redirect before SDK restores.
+ */
+export function loadCachedAuthProfile() {
+  try {
+    const raw = localStorage.getItem(AUTH_PROFILE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.uid !== "string" || !parsed.uid) return null;
+    return {
+      uid: parsed.uid,
+      displayName: typeof parsed.displayName === "string" ? parsed.displayName.slice(0, 80) : "",
+      email: typeof parsed.email === "string" ? parsed.email.slice(0, 120) : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedAuthProfile(user) {
+  try {
+    if (!user?.uid) {
+      localStorage.removeItem(AUTH_PROFILE_KEY);
+      return;
+    }
+    localStorage.setItem(
+      AUTH_PROFILE_KEY,
+      JSON.stringify({
+        uid: String(user.uid),
+        displayName: String(user.displayName || "").slice(0, 80),
+        email: String(user.email || "").slice(0, 120),
+      })
+    );
+  } catch {
+    // Ignore storage block
+  }
+}
+
+export function clearCachedAuthProfile() {
+  try {
+    localStorage.removeItem(AUTH_PROFILE_KEY);
   } catch {
     // Ignore storage block
   }
@@ -160,6 +208,7 @@ export async function checkRedirectLoginResult() {
     }
     const user = res?.user || auth.currentUser || null;
     setAuthSessionHint(Boolean(user));
+    saveCachedAuthProfile(user);
     return {
       pending: true,
       user,
@@ -168,19 +217,32 @@ export async function checkRedirectLoginResult() {
   } catch (err) {
     console.warn("Redirect login result warning:", err);
     setAuthSessionHint(false);
+    clearCachedAuthProfile();
     throw err;
   } finally {
     setRedirectPending(false);
   }
 }
 
+export async function resolveCurrentAuthUser() {
+  const { auth } = await ensureFirebase();
+  if (typeof auth.authStateReady === "function") {
+    await auth.authStateReady().catch(() => {});
+  }
+  const user = auth.currentUser || null;
+  setAuthSessionHint(Boolean(user));
+  saveCachedAuthProfile(user);
+  return user;
+}
+
 export async function subscribeAuthIfHinted(onUserChange, { force = false } = {}) {
-  if (!force && !hasAuthSessionHint() && !isRedirectPending()) return () => {};
+  if (!force && !hasAuthSessionHint() && !isRedirectPending() && !loadCachedAuthProfile()) return () => {};
   try {
     const { auth, mods: m } = await ensureFirebase();
     if (typeof authUnsub === "function") authUnsub();
     authUnsub = m.authMod.onAuthStateChanged(auth, (user) => {
       setAuthSessionHint(Boolean(user));
+      saveCachedAuthProfile(user);
       onUserChange(user || null);
     });
     return authUnsub;
@@ -191,10 +253,8 @@ export async function subscribeAuthIfHinted(onUserChange, { force = false } = {}
 }
 
 /**
- * Initiates Google sign-in synchronously when SDK is already preloaded (preserving
- * Chrome's user-gesture token so popup blockers do not trigger). If popup is still
- * blocked, persists both hints BEFORE calling signInWithRedirect so the return
- * page always attaches onAuthStateChanged & getRedirectResult().
+ * Initiates Google sign-in synchronously when SDK is already preloaded.
+ * NEVER opens Google OAuth if Firebase already has an active `auth.currentUser`!
  */
 export async function signInWithGoogle(onUserChange) {
   const ready = authInstance && mods;
@@ -205,11 +265,19 @@ export async function signInWithGoogle(onUserChange) {
     auth = loaded.auth;
     m = loaded.mods;
   }
+  // Guard: if already signed in (e.g. restored before click handler saw state), return user cleanly
+  if (auth.currentUser) {
+    setAuthSessionHint(true);
+    saveCachedAuthProfile(auth.currentUser);
+    if (typeof onUserChange === "function") onUserChange(auth.currentUser);
+    return { user: auth.currentUser, redirected: false, alreadySignedIn: true };
+  }
   const provider = new m.authMod.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   try {
     const cred = await m.authMod.signInWithPopup(auth, provider);
     setAuthSessionHint(true);
+    saveCachedAuthProfile(cred.user);
     setRedirectPending(false);
     if (typeof onUserChange === "function") {
       onUserChange(cred.user);
@@ -230,6 +298,7 @@ export async function signInWithGoogle(onUserChange) {
 
 export async function signOutAccount() {
   setAuthSessionHint(false);
+  clearCachedAuthProfile();
   if (!sdkPromise) return;
   try {
     const { auth, mods: m } = await ensureFirebase();
