@@ -725,6 +725,11 @@ body[data-mode="caregiver"] .scan-row--smart-kar {
     min-height: 30px;
     max-height: 70px;
   }
+  body[data-mode="switch"] .editor-surface {
+    white-space: normal;
+    overflow-x: hidden;
+    text-overflow: ellipsis;
+  }
   .scan-rows {
     gap: 4px;
   }
@@ -736,10 +741,14 @@ body[data-mode="caregiver"] .scan-row--smart-kar {
     border-radius: 12px;
   }
   .scan-row--smart-kar-empty {
+    display: flex;
     min-height: 34px;
+    justify-content: center;
+    text-align: center;
   }
-  .smart-kar-placeholder {
-    font-size: 12.5px;
+  .scan-row--smart-kar-empty .smart-kar-placeholder {
+    font-size: 12px;
+    text-align: center;
   }
   .scan-row--quick-reply {
     display: grid;
@@ -790,7 +799,7 @@ body[data-mode="caregiver"] .scan-row--smart-kar {
     font-size: clamp(17px, 4.8vw, 22px);
     padding: 2px 2px;
   }
-  .scan-row--smart-kar {
+  .scan-row--smart-kar:not(.scan-row--smart-kar-empty) {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
