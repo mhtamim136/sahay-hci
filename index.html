@@ -571,6 +571,15 @@
                   </div>
                 </div>
               </div>
+
+              <div class="cg-group">
+                <div class="account-title-row">
+                  <h3 class="cg-group-label">ব্যথার তালিকা (শুধু এই ডিভাইসে, সর্বোচ্চ ২০০টি)</h3>
+                  <button id="btn-clear-pain-log" class="btn-utility btn-utility--danger" type="button">তালিকা মুছুন</button>
+                </div>
+                <div id="pain-log-list" class="pain-log-list"></div>
+                <p class="cg-helper-copy">এটি শুধু যোগাযোগের রেকর্ড — কোনো রোগ নির্ণয় বা ওষুধের পরামর্শ দেয় না।</p>
+              </div>
             </div>
           </div>
         </div>
@@ -649,12 +658,17 @@
     </div>
   </div>
 
-  <!-- Scannable Pain Location Picker Overlay (Step 4) -->
+  <!-- Scannable SVG Body Map Pain Picker Overlay (Feature 3) -->
   <div id="overlay-pain" class="overlay-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="কোথায় ব্যথা করছে">
-    <div class="overlay-card">
-      <h2 class="overlay-title">কোথায় ব্যথা করছে?</h2>
-      <p class="overlay-desc">জায়গা বাছলে সাথে সাথে পড়ে শোনাবে।</p>
-      <div id="pain-rows" class="scan-rows"></div>
+    <div class="overlay-card pain-overlay-card">
+      <div class="pain-overlay-header">
+        <h2 id="pain-overlay-title" class="overlay-title">কোথায় ব্যথা করছে?</h2>
+        <p id="pain-overlay-desc" class="overlay-desc">বাঁ পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক।</p>
+      </div>
+      <div class="pain-modal-grid">
+        <div id="pain-bodymap-mount" class="bodymap-mount"></div>
+        <div id="pain-rows" class="scan-rows pain-rows-col"></div>
+      </div>
     </div>
   </div>
 

@@ -3,6 +3,7 @@
  */
 
 import { normalizeBangla } from "../bangla.js";
+import { buildPainFaceSvg } from "../bodymap.js";
 import { createSvgIcon } from "../icons.js";
 
 export function setInlineIconLabel(el, iconName, text, size = 16) {
@@ -129,7 +130,12 @@ export function createKeyButton(item, signPreview = null) {
     btn.classList.add(item.active ? "is-toggle-on" : "is-toggle-off");
   }
 
-  if (item.icon) {
+  if (item.face) {
+    const faceWrap = document.createElement("span");
+    faceWrap.className = "scan-key-face";
+    faceWrap.innerHTML = buildPainFaceSvg(item.face);
+    btn.appendChild(faceWrap);
+  } else if (item.icon) {
     const iconSpan = document.createElement("span");
     iconSpan.className = "scan-key-icon";
     const svg = createSvgIcon(item.icon, 20);

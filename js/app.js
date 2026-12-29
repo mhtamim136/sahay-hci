@@ -20,6 +20,7 @@ import {
   buildMenuRows,
   buildMoreActionsRows,
   buildPainLocationRows,
+  buildPainLevelRows,
   buildClearConfirmRows,
   buildFormatMenuRows,
   buildAdaptiveMenuRows,
@@ -72,6 +73,16 @@ import {
   clearUserCloudData,
   formatFirebaseErrorBn,
 } from "./firebase_sync.js";
+import {
+  buildCleanBodyMapSvgMarkup,
+  highlightBodyPart,
+  formatPainSentence,
+  getPainPartLabel,
+  getPainLevelLabel,
+  loadPainLog,
+  appendPainLogEntry,
+  clearPainLog,
+} from "./bodymap.js";
 import {
   loadTelegramCode,
   saveTelegramCode,
@@ -161,6 +172,9 @@ const GEMINI_CLIENT_TIMEOUT_MS = 3500;
 let lastWriteWordPrev = "";
 
 let telegramCode = loadTelegramCode();
+let painLog = loadPainLog();
+let painStep = "part";
+let selectedPainPart = "";
 
 // Practice state
 let practiceMode = "frequency_prediction";
@@ -319,7 +333,12 @@ const dom = {
   overlayMore: document.getElementById("overlay-more"),
   moreRows: document.getElementById("more-rows"),
   overlayPain: document.getElementById("overlay-pain"),
+  painOverlayTitle: document.getElementById("pain-overlay-title"),
+  painOverlayDesc: document.getElementById("pain-overlay-desc"),
+  painBodymapMount: document.getElementById("pain-bodymap-mount"),
   painRows: document.getElementById("pain-rows"),
+  painLogList: document.getElementById("pain-log-list"),
+  btnClearPainLog: document.getElementById("btn-clear-pain-log"),
   overlayConfirm: document.getElementById("overlay-confirm"),
   confirmRows: document.getElementById("confirm-rows"),
   overlayFormat: document.getElementById("overlay-format"),
@@ -635,6 +654,10 @@ function createScannerUI(getDomGrid, isMain = false) {
         const waitMs = c === 0 ? Math.round(settings.dwellMs * 1.5) : settings.dwellMs;
         cell.style.setProperty("--scan-wait-ms", `${waitMs}ms`);
         cell.classList.add("scan-cell-active");
+      }
+      if (!isMain && activeOverlay === "pain" && painStep === "part" && overlayScanner?.rows) {
+        const activeItem = overlayScanner.rows[r]?.[c];
+        highlightBodyPart(dom.painBodymapMount, activeItem?.part || "");
       }
       if (isMain) setStatusUI(`ঘরে আলো এলে সুইচ চাপুন`, "scan");
     },
@@ -1658,11 +1681,60 @@ function handleSelectItem(item, meta) {
       return "continue";
     }
 
-    case "quick_pain": {
-      tts.speak(item.text || "আমার ব্যথা করছে");
-      showQuickReplyFlash("ব্যথা করছে", 1400);
+    case "quick_pain":
+    case "pain_menu":
+      painStep = "part";
+      selectedPainPart = "";
+      if (item.cmd === "quick_pain") {
+        tts.speak(item.text || "আমার ব্যথা করছে");
+        showQuickReplyFlash("ব্যথা করছে", 1200);
+      }
       openOverlay("pain");
       return "stop";
+
+    case "select_pain_part":
+      selectedPainPart = item.part || "";
+      painStep = "level";
+      openOverlay("pain");
+      return "stop";
+
+    case "pain_back_to_part":
+      selectedPainPart = "";
+      painStep = "part";
+      openOverlay("pain");
+      return "stop";
+
+    case "select_pain_level": {
+      const partId = item.part || selectedPainPart;
+      const levelId = item.level || "mild";
+      const sentence = formatPainSentence(partId, levelId);
+      tts.speak(sentence);
+      showQuickReplyFlash(sentence, 3000);
+      painLog = appendPainLogEntry(painLog, { part: partId, level: levelId });
+      renderPainLogUI();
+      closeOverlay({ resumeWrite: true });
+      if (telegramCode) {
+        dispatchTelegramCall({ type: "pain", painPart: partId, painLevel: levelId });
+      } else {
+        showFeedback(sentence, true, { icon: "heartPulse", durationMs: 3200 });
+      }
+      return "navigate";
+    }
+
+    case "chest_breathing_alert": {
+      const msg = "আমার শ্বাস নিতে কষ্ট হচ্ছে";
+      playAlertChime(2);
+      tts.speak(msg);
+      showQuickReplyFlash("শ্বাস নিতে কষ্ট হচ্ছে", 3200);
+      painLog = appendPainLogEntry(painLog, { part: "breathing", level: "urgent" });
+      renderPainLogUI();
+      closeOverlay({ resumeWrite: true });
+      if (telegramCode) {
+        dispatchTelegramCall({ type: "breathing" });
+      } else {
+        showFeedback(msg, true, { icon: "bell", durationMs: 3600 });
+      }
+      return "navigate";
     }
 
     case "quick_call": {
@@ -1687,10 +1759,6 @@ function handleSelectItem(item, meta) {
       else showFeedback(`বলা হচ্ছে: "${text.trim()}"`, false, { icon: "volume" });
       return "continue";
     }
-
-    case "pain_menu":
-      openOverlay("pain");
-      return "stop";
 
     case "speak_pain_part": {
       tts.speak(item.text);
@@ -2025,7 +2093,23 @@ function openOverlay(kind) {
   } else if (kind === "more") {
     rows = buildMoreActionsRows(); container = dom.moreRows; backdrop = dom.overlayMore;
   } else if (kind === "pain") {
-    rows = buildPainLocationRows(); container = dom.painRows; backdrop = dom.overlayPain;
+    if (dom.painBodymapMount && !dom.painBodymapMount.querySelector("svg")) {
+      dom.painBodymapMount.innerHTML = buildCleanBodyMapSvgMarkup();
+    }
+    if (painStep === "level" && selectedPainPart) {
+      const partName = getPainPartLabel(selectedPainPart);
+      if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = `${partName} — ব্যথা কতটা?`;
+      if (dom.painOverlayDesc) dom.painOverlayDesc.textContent = "ব্যথার মাত্রা বাছুন — সাথে সাথে পড়ে শোনাবে ও ফোনে ডাক পাঠাবে।";
+      rows = buildPainLevelRows(selectedPainPart);
+      highlightBodyPart(dom.painBodymapMount, selectedPainPart);
+    } else {
+      painStep = "part";
+      if (dom.painOverlayTitle) dom.painOverlayTitle.textContent = "কোথায় ব্যথা করছে?";
+      if (dom.painOverlayDesc) dom.painOverlayDesc.textContent = "বাঁ পাশে আপনার ডান দিক, ডান পাশে আপনার বাম দিক।";
+      rows = buildPainLocationRows();
+      highlightBodyPart(dom.painBodymapMount, "");
+    }
+    container = dom.painRows; backdrop = dom.overlayPain;
   } else if (kind === "confirm") {
     rows = buildClearConfirmRows(); container = dom.confirmRows; backdrop = dom.overlayConfirm;
   } else if (kind === "format") {
@@ -2701,6 +2785,46 @@ dom.btnTelegramRemove?.addEventListener("click", () => {
   dom.btnTelegramRemove.blur();
 });
 
+function renderPainLogUI() {
+  if (!dom.painLogList) return;
+  dom.painLogList.innerHTML = "";
+  if (!painLog.length) {
+    const empty = document.createElement("p");
+    empty.className = "pain-log-empty";
+    empty.textContent = "এখনো কোনো ব্যথার রেকর্ড নেই।";
+    dom.painLogList.appendChild(empty);
+    return;
+  }
+  const fmt = new Intl.DateTimeFormat("bn-BD", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  [...painLog].reverse().slice(0, 40).forEach((entry) => {
+    const row = document.createElement("div");
+    row.className = "pain-log-item";
+    const label = document.createElement("strong");
+    label.textContent =
+      entry.part === "breathing"
+        ? "শ্বাস নিতে কষ্ট (জরুরি)"
+        : `${getPainPartLabel(entry.part)} — ${getPainLevelLabel(entry.level)}`;
+    const when = document.createElement("span");
+    when.className = "cg-subtle-meta";
+    when.textContent = fmt.format(new Date(entry.ts));
+    row.append(label, when);
+    dom.painLogList.appendChild(row);
+  });
+}
+
+dom.btnClearPainLog?.addEventListener("click", () => {
+  painLog = clearPainLog();
+  renderPainLogUI();
+  showFeedback("ব্যথার তালিকা মুছে ফেলা হয়েছে।");
+  dom.btnClearPainLog.blur();
+});
+
 dom.btnClearMyData?.addEventListener("click", () => {
   dom.cgClearConfirm?.classList.remove("is-hidden");
 });
@@ -2735,6 +2859,7 @@ async function initApp() {
   applyVisualSettings(settings);
   updateAccountUI();
   syncTelegramUI();
+  renderPainLogUI();
   updateTtsStatus(tts.state);
   populateVoiceSelect(dom, tts, settings.voiceURI);
   renderEditor();

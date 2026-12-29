@@ -553,6 +553,146 @@ body[data-mode="caregiver"] .help-cards-grid {
 }
 
 /* ==============================
+   FEATURE 3: SVG Body Map Pain Picker & Local Pain Log
+   ============================== */
+.pain-overlay-card {
+  max-width: 1020px;
+}
+
+.pain-modal-grid {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.bodymap-mount {
+  background: var(--surface-subtle);
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bodymap-svg {
+  width: 100%;
+  max-width: 248px;
+  height: auto;
+}
+
+.bm-side-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--mute);
+}
+
+.bm-chip-label {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.bm-part {
+  fill: var(--soft);
+  stroke: var(--acc);
+  stroke-width: 2;
+  transition: fill 160ms var(--ease), stroke 160ms var(--ease), stroke-width 160ms var(--ease);
+}
+
+.bm-part.is-lit {
+  fill: var(--scan);
+  stroke: var(--scan-edge);
+  stroke-width: 4;
+}
+
+.pain-rows-col .overlay-scan-row {
+  min-height: 60px;
+  padding: 5px;
+}
+
+.pain-rows-col .overlay-scan-row .scan-key {
+  min-height: 48px;
+}
+
+.scan-key-face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scan-key.scan-key--role-pain_mild {
+  background: #e6f4ec;
+  border-color: #1d7a4c;
+  color: #145333;
+}
+
+.scan-key.scan-key--role-pain_moderate {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.scan-key.scan-key--role-pain_severe {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+body[data-theme="dark"] .scan-key.scan-key--role-pain_mild {
+  background: #143627;
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+body[data-theme="dark"] .scan-key.scan-key--role-pain_moderate {
+  background: #422c0c;
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+body[data-theme="dark"] .scan-key.scan-key--role-pain_severe {
+  background: #3f1d1b;
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.pain-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pain-log-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--hairline);
+  font-size: 13.5px;
+}
+
+.pain-log-empty {
+  font-size: 13.5px;
+  color: var(--mute);
+  padding: 8px 0;
+}
+
+@media (max-width: 768px) {
+  .pain-modal-grid {
+    grid-template-columns: 1fr;
+  }
+  .bodymap-svg {
+    max-width: 170px;
+  }
+}
+
+/* ==============================
    STEP 4: Phrases View (Emergency Row + Big Expanding Tiles + Pain Picker)
    ============================== */
 .phrase-layout {

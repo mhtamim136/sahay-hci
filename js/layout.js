@@ -643,24 +643,56 @@ export const EMERGENCY_PHRASES_ROW = [
 ];
 
 /**
- * Pain Location picker overlay rows (Step 4).
+ * Feature 3: Pain Location picker overlay rows (5 exact rows matching sahay-new-features.md).
+ * Patient's RIGHT arm/leg sits on the LEFT side of the screen (mirrors the SVG body map).
  */
 export function buildPainLocationRows() {
-  const parts = [
-    { label: "মাথা", text: "আমার মাথায় ব্যথা করছে" },
-    { label: "বুক", text: "আমার বুকে ব্যথা করছে" },
-    { label: "পেট", text: "আমার পেটে ব্যথা করছে" },
-    { label: "পিঠ", text: "আমার পিঠে ব্যথা করছে" },
-    { label: "হাত", text: "আমার হাতে ব্যথা করছে" },
-    { label: "পা", text: "আমার পায়ে ব্যথা করছে" },
-  ];
   return [
-    parts.map((p) => cmd("speak_pain_part", p.label, { text: p.text, role: "phrase" })),
     [
-      cmd("close_overlay", "ফিরে যান", { role: "page", icon: "arrowLeft" }),
+      cmd("select_pain_part", "মাথা", { part: "head", role: "phrase" }),
+      cmd("select_pain_part", "গলা", { part: "neck", role: "phrase" }),
+    ],
+    [
+      cmd("select_pain_part", "বুক", { part: "chest", role: "phrase" }),
+      cmd("select_pain_part", "পেট", { part: "stomach", role: "phrase" }),
+      cmd("select_pain_part", "পিঠ", { part: "back", role: "phrase" }),
+      cmd("select_pain_part", "কোমর", { part: "waist", role: "phrase" }),
+    ],
+    [
+      cmd("select_pain_part", "ডান হাত", { part: "right_arm", role: "phrase" }),
+      cmd("select_pain_part", "বাম হাত", { part: "left_arm", role: "phrase" }),
+    ],
+    [
+      cmd("select_pain_part", "ডান পা", { part: "right_leg", role: "phrase" }),
+      cmd("select_pain_part", "বাম পা", { part: "left_leg", role: "phrase" }),
+    ],
+    [
+      cmd("close_overlay", "ফিরুন", { role: "page", icon: "arrowLeft" }),
       cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
     ],
   ];
+}
+
+/**
+ * Feature 3 Step 2: Pain intensity picker (+ immediate breathing alert when part === "chest").
+ */
+export function buildPainLevelRows(partId) {
+  const levelRow = [
+    cmd("select_pain_level", "অল্প", { part: partId, level: "mild", role: "pain_mild", face: "mild" }),
+    cmd("select_pain_level", "মাঝারি", { part: partId, level: "moderate", role: "pain_moderate", face: "moderate" }),
+    cmd("select_pain_level", "খুব বেশি", { part: partId, level: "severe", role: "pain_severe", face: "severe" }),
+  ];
+  const rows = [levelRow];
+  if (partId === "chest") {
+    rows.push([
+      cmd("chest_breathing_alert", "শ্বাস নিতে কষ্ট", { role: "emergency", icon: "bell" }),
+    ]);
+  }
+  rows.push([
+    cmd("pain_back_to_part", "অন্য জায়গা", { role: "page", icon: "arrowLeft" }),
+    cmd("quick_call", "ডাকুন", { role: "emergency", icon: "bell" }),
+  ]);
+  return rows;
 }
 
 /**

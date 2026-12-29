@@ -103,16 +103,14 @@ run("buildPhraseBoardRows shows Quick Replies on Row 0, categories on Row 1, 2-c
     ["navigate", "menu", "pause", "quick_call"]
   );
 
-  // Pain location picker exposes 6 body parts + back + quick_call
+  // Feature 3 Body Map pain picker exposes 5 rows + patient right on left side + quick_call
   const painRows = buildPainLocationRows();
-  assert.deepEqual(
-    painRows[0].map((k) => k.display),
-    ["মাথা", "বুক", "পেট", "পিঠ", "হাত", "পা"]
-  );
-  assert.deepEqual(
-    painRows[1].map((k) => k.cmd),
-    ["close_overlay", "quick_call"]
-  );
+  assert.equal(painRows.length, 5);
+  assert.deepEqual(painRows[0].map((k) => k.display), ["মাথা", "গলা"]);
+  assert.deepEqual(painRows[1].map((k) => k.display), ["বুক", "পেট", "পিঠ", "কোমর"]);
+  assert.deepEqual(painRows[2].map((k) => k.display), ["ডান হাত", "বাম হাত"]);
+  assert.deepEqual(painRows[3].map((k) => k.display), ["ডান পা", "বাম পা"]);
+  assert.deepEqual(painRows[4].map((k) => k.cmd), ["close_overlay", "quick_call"]);
 });
 
 run("Settings validation preserves independent keyboard & text fonts/sizes and excludes caregiver trap", () => {
