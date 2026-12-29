@@ -8,7 +8,7 @@
  * - /api/*, Firebase CDN, Google Auth/APIs: Always Network-Only (never cached).
  */
 
-const CACHE_NAME = "sahay-app-v10";
+const CACHE_NAME = "sahay-app-v11";
 
 const CORE_PRECACHE = [
   "/",
@@ -92,8 +92,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Never intercept cross-origin requests (Firebase, Google Auth, fonts CDN) or serverless API
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  // Never intercept cross-origin requests, serverless APIs, or Firebase OAuth proxy routes
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/__/")
+  ) {
     return;
   }
 

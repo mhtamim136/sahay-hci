@@ -2605,6 +2605,10 @@ async function handleDirectGoogleLogin(triggerBtn) {
       updateAccountUI("Google লগইন পেজে নেওয়া হচ্ছে…");
     } else if (res?.user) {
       await syncAfterLogin(res.user);
+      subscribeAuthIfHinted((u) => {
+        if (u && (!currentUser || currentUser.uid !== u.uid)) syncAfterLogin(u);
+        else if (!u && currentUser) { currentUser = null; updateAccountUI(); }
+      }, { force: true });
     }
   } catch (err) {
     const isCancel = String(err?.code || "").includes("popup-closed-by-user");
@@ -2935,14 +2939,25 @@ async function initApp() {
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  setTimeout(() => preloadFirebase(), 1200);
-  checkRedirectLoginResult()
-    .then((u) => { if (u) syncAfterLogin(u); })
-    .catch((err) => updateAccountUI(formatFirebaseErrorBn(err), true));
+  // Preload immediately (not delayed) so popup login opens synchronously inside the first click gesture
+  preloadFirebase();
+  const redirectState = await checkRedirectLoginResult().catch((err) => {
+    const msg = formatFirebaseErrorBn(err);
+    updateAccountUI(msg, true);
+    showFeedback(msg, true, { durationMs: 4500 });
+    return { pending: false, user: null, emptyAfterRedirect: false };
+  });
+  if (redirectState?.user) {
+    syncAfterLogin(redirectState.user);
+  } else if (redirectState?.emptyAfterRedirect) {
+    const msg = "Redirect লগইন টিকেনি — ব্রাউজারের popup অনুমোদন করে আবার ‘Google দিয়ে লগইন’ চাপুন।";
+    updateAccountUI(msg, true);
+    showFeedback(msg, true, { durationMs: 5500 });
+  }
   subscribeAuthIfHinted((u) => {
     if (u && (!currentUser || currentUser.uid !== u.uid)) syncAfterLogin(u);
     else if (!u && currentUser) { currentUser = null; updateAccountUI(); }
-  });
+  }, { force: Boolean(redirectState?.pending) });
 }
 
 initApp();

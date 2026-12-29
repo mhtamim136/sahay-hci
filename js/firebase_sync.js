@@ -15,10 +15,28 @@ import { sanitizeSettings, GEMINI_CONSENT_VERSION } from "./storage.js";
 const FIREBASE_VERSION = "11.4.0";
 const AUTH_HINT_KEY = "sahay_auth_hint_v1";
 const REDIRECT_PENDING_KEY = "sahay_redirect_pending_v1";
+export const PROD_APP_DOMAIN = "sahay-bangla.vercel.app";
+/**
+ * Flip to `true` ONLY AFTER adding `https://sahay-bangla.vercel.app/__/auth/handler`
+ * under Google Cloud Console -> APIs & Services -> Credentials -> Web OAuth Client ->
+ * Authorized redirect URIs (otherwise Google returns redirect_uri_mismatch on popup too).
+ * `vercel.json` already proxies /__/auth/* and /__/firebase/* transparently.
+ */
+export const USE_SAME_ORIGIN_AUTH_DOMAIN = false;
+
+export function getEffectiveAuthDomain(
+  hostname = typeof window !== "undefined" ? window.location?.hostname || "" : "",
+  useSameOrigin = USE_SAME_ORIGIN_AUTH_DOMAIN
+) {
+  if (useSameOrigin && hostname === PROD_APP_DOMAIN) {
+    return PROD_APP_DOMAIN;
+  }
+  return "sahay-239b4.firebaseapp.com";
+}
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAavaiNWzmbsVzkAFCPb1dLR42n39_GylQ",
-  authDomain: "sahay-239b4.firebaseapp.com",
+  authDomain: getEffectiveAuthDomain(),
   projectId: "sahay-239b4",
   storageBucket: "sahay-239b4.firebasestorage.app",
   messagingSenderId: "1007616255678",
@@ -30,6 +48,7 @@ let appInstance = null;
 let authInstance = null;
 let dbInstance = null;
 let mods = null;
+let authUnsub = null;
 
 export function hasAuthSessionHint() {
   try {
@@ -95,10 +114,19 @@ async function ensureFirebase() {
       import(`${base}/firebase-firestore.js`),
     ]);
     mods = { appMod, authMod, fsMod };
+    const runtimeConfig = {
+      ...FIREBASE_CONFIG,
+      authDomain: getEffectiveAuthDomain(),
+    };
     appInstance = appMod.getApps().length
       ? appMod.getApps()[0]
-      : appMod.initializeApp(FIREBASE_CONFIG);
+      : appMod.initializeApp(runtimeConfig);
     authInstance = authMod.getAuth(appInstance);
+    try {
+      await authMod.setPersistence(authInstance, authMod.browserLocalPersistence);
+    } catch {
+      // Fall back to SDK default persistence if blocked
+    }
     dbInstance = fsMod.getFirestore(appInstance);
     return { app: appInstance, auth: authInstance, db: dbInstance, mods };
   })().catch((err) => {
@@ -116,31 +144,46 @@ export function preloadFirebase() {
   });
 }
 
+/**
+ * Consume pending redirect login result safely.
+ * Fixes race conditions: keeps REDIRECT_PENDING_KEY until getRedirectResult() completes,
+ * awaits authStateReady(), and distinguishes "not pending" vs "pending returned null (storage blocked)".
+ */
 export async function checkRedirectLoginResult() {
-  if (!isRedirectPending()) return null;
-  setRedirectPending(false);
+  const wasPending = isRedirectPending();
+  if (!wasPending) return { pending: false, user: null, emptyAfterRedirect: false };
   try {
     const { auth, mods: m } = await ensureFirebase();
     const res = await m.authMod.getRedirectResult(auth);
-    if (res?.user) {
-      setAuthSessionHint(true);
-      return res.user;
+    if (typeof auth.authStateReady === "function") {
+      await auth.authStateReady().catch(() => {});
     }
-    return null;
+    const user = res?.user || auth.currentUser || null;
+    setAuthSessionHint(Boolean(user));
+    return {
+      pending: true,
+      user,
+      emptyAfterRedirect: !user,
+    };
   } catch (err) {
     console.warn("Redirect login result warning:", err);
+    setAuthSessionHint(false);
     throw err;
+  } finally {
+    setRedirectPending(false);
   }
 }
 
-export async function subscribeAuthIfHinted(onUserChange) {
-  if (!hasAuthSessionHint()) return () => {};
+export async function subscribeAuthIfHinted(onUserChange, { force = false } = {}) {
+  if (!force && !hasAuthSessionHint() && !isRedirectPending()) return () => {};
   try {
     const { auth, mods: m } = await ensureFirebase();
-    return m.authMod.onAuthStateChanged(auth, (user) => {
+    if (typeof authUnsub === "function") authUnsub();
+    authUnsub = m.authMod.onAuthStateChanged(auth, (user) => {
       setAuthSessionHint(Boolean(user));
       onUserChange(user || null);
     });
+    return authUnsub;
   } catch (err) {
     console.warn("Firebase restore skipped (offline/blocked):", err);
     return () => {};
@@ -150,7 +193,8 @@ export async function subscribeAuthIfHinted(onUserChange) {
 /**
  * Initiates Google sign-in synchronously when SDK is already preloaded (preserving
  * Chrome's user-gesture token so popup blockers do not trigger). If popup is still
- * blocked, automatically falls back to signInWithRedirect.
+ * blocked, persists both hints BEFORE calling signInWithRedirect so the return
+ * page always attaches onAuthStateChanged & getRedirectResult().
  */
 export async function signInWithGoogle(onUserChange) {
   const ready = authInstance && mods;
@@ -174,7 +218,9 @@ export async function signInWithGoogle(onUserChange) {
   } catch (err) {
     const code = String(err?.code || "");
     if (code.includes("popup-blocked")) {
+      // Set both hints BEFORE leaving the page so auth listener always re-attaches on return
       setRedirectPending(true);
+      setAuthSessionHint(true);
       await m.authMod.signInWithRedirect(auth, provider);
       return { user: null, redirected: true };
     }
