@@ -1151,10 +1151,14 @@ body[data-mode="caregiver"][data-theme="contrast"] .scan-key.scan-key--role-pain
 }
 
 .phrase-cat-col .scan-key--role-selected_cat,
-.phrase-cat-col .scan-key--role-selected_cat:hover:not(.scan-cell-active) {
+body[data-mode="caregiver"] .phrase-cat-col .scan-key.scan-key--role-selected_cat:hover:not(.scan-cell-active):not(.scan-cell-flash) {
   background: var(--acc);
   border-color: var(--acc);
   color: var(--acc-ink);
+}
+
+body[data-mode="caregiver"] .phrase-cat-col .scan-key.scan-key--role-selected_cat:hover:not(.scan-cell-active):not(.scan-cell-flash) {
+  filter: brightness(0.95);
 }
 
 .phrase-tiles-col {

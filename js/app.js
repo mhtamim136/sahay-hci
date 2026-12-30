@@ -2070,7 +2070,7 @@ function handleSelectItem(item, meta) {
       return "continue";
 
     case "clear_format": {
-      editor.clearActiveStyle();
+      editor.clearAllFormatting();
       renderEditor();
       updateFormatOverlaySummary();
       const rows = buildFormatMenuRows(editor.getActiveStyle());

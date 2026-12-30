@@ -88,6 +88,22 @@ export class Editor {
   }
 
   /**
+   * Resets activeStyle AND strips bold/italic/underline from existing text (undoable).
+   */
+  clearAllFormatting() {
+    const hasCharStyle = this.chars.some((c) => c.bold || c.italic || c.underline);
+    const hasActiveStyle = this.activeStyle.bold || this.activeStyle.italic || this.activeStyle.underline;
+    if (!hasCharStyle && !hasActiveStyle) return false;
+    if (hasCharStyle) {
+      this._pushUndoSnapshot([]);
+      this.chars = this.chars.map((c) => ({ ...c, bold: false, italic: false, underline: false }));
+      this.version++;
+    }
+    this.activeStyle = { bold: false, italic: false, underline: false };
+    return true;
+  }
+
+  /**
    * Apply activeStyle (or a specific toggle) to the last typed/completed word.
    */
   applyStyleToLastWord(stylePatch = null) {

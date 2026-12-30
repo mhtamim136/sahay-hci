@@ -150,6 +150,13 @@ run("Editor applies Bold/Italic/Underline without splitting Bangla conjuncts and
   const runsAfterUndo = ed.getRuns();
   assert.equal(runsAfterUndo[1].italic, false);
   assert.equal(runsAfterUndo[1].underline, false);
+
+  // clearAllFormatting strips existing bold/italic/underline AND resets activeStyle (undoable)
+  ed.clearAllFormatting();
+  assert.deepEqual(ed.getActiveStyle(), { bold: false, italic: false, underline: false });
+  assert.equal(ed.getRuns().every((r) => !r.bold && !r.italic && !r.underline), true);
+  ed.undo();
+  assert.equal(ed.getRuns()[1].bold, true);
 });
 
 /* 3. Word (.docx) OOXML & ZIP Integrity */
